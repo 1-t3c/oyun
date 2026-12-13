@@ -81,6 +81,13 @@ button:disabled{background:#c9c6b6!important;color:#f3f3f3!important;cursor:defa
 .item small{opacity:.7;font-size:12px}
 #place{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:none;gap:8px;background:rgba(29,42,20,.86);padding:8px;border-radius:20px;align-items:center;color:#fff;font:800 13px Nunito;z-index:4;width:max-content;max-width:calc(100% - 20px)}
 #place.on{display:flex}
+#abar{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:8px;z-index:5;width:min(98vw,520px);pointer-events:none}
+#abar.on{display:flex}#abName{font:22px 'Lilita One',sans-serif;color:#fff;text-shadow:0 2px 0 #0008,0 0 10px #0006;text-align:center}
+#abBtns{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;pointer-events:auto}
+#abBtns .ab{position:relative;width:62px;height:62px;border-radius:50%;border:3px solid #fff;background:#3d4f24;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font:800 10px Nunito;box-shadow:0 3px 0 #0005;padding:0;line-height:1.1}
+#abBtns .ab b{font-size:21px;line-height:1}#abBtns .ab.go{background:#4a9a3a}#abBtns .ab.yel{background:#e2a400}#abBtns .ab.red{background:#c8483a}#abBtns .ab:disabled{opacity:.5}
+#abBtns .ab i{position:absolute;top:-17px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#1d2a14;color:#fff;font:800 10px Nunito;font-style:normal;padding:1px 6px;border-radius:8px}
+body.bsel #atkBtn,body.bsel #shopBtn,body.bsel #raidBtn{display:none!important}
 #edit{position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);display:none;flex-direction:column;gap:6px;background:rgba(29,42,20,.9);padding:8px;border-radius:18px;color:#fff;font:800 12px Nunito;z-index:6;width:min(96vw,440px)}
 #edit.on{display:flex}#edit .row{display:flex;gap:6px}#edit button{flex:1;padding:9px 4px;font-size:13px}#eTxt{text-align:center;opacity:.9}
 body.editing #atkBtn,body.editing #shopBtn,body.editing #raidBtn,body.editing #quest,body.editing #guide,body.editing #side{display:none!important}
@@ -182,6 +189,7 @@ body.editing #atkBtn,body.editing #shopBtn,body.editing #raidBtn,body.editing #q
 <div id="guide"><span class="gt"></span><span class="gh">👇</span></div>
 <div id="banner"></div>
 <div id="edit"><div id="eTxt"></div><div class="row"><button class="x" id="eAuto">Otomatik yerleştir</button><button class="x" id="eWall">🧱 Duvar çiz</button></div><div class="row"><button class="x" id="eNo">İptal</button><button class="go" id="eOk">Kaydet</button></div></div>
+<div id="abar"><div id="abName"></div><div id="abBtns"></div></div>
 <div id="place"><button class="x" id="pNo">İptal</button><span id="pTxt"></span><button class="go" id="pOk">Yerleştir</button></div>
 
 <div id="war">
@@ -1096,7 +1104,7 @@ const EN = {
   'Boş yer kalmadı.': 'No free space left.', 'Bu askerden kalmadı.': 'None of this troop left.', 'Yeterli altın yok.': 'Not enough gold.',
   'Ad en az 3 harf.': 'Name needs at least 3 letters.', 'Emin misin? Tekrar bas': 'Sure? Tap again',
   'Görev tamam! Ödülü al': 'Quest done! Claim reward', 'Arazi genişledi!': 'Land expanded!', 'İttifak sandığı!': 'Alliance chest!',
-  'Altın birikince dokun': 'Tap when gold piles up', 'Altına dokun, topla': 'Tap the gold to collect', 'Kışlaya dokun': 'Tap the Barracks',
+  'Altın birikince dokun': 'Tap when gold piles up', 'Altına dokun, topla': 'Tap the gold to collect', 'Kışlaya dokun': 'Tap the Barracks', 'Eğit\'e dokun': 'Tap Train',
   'Sürükle ya da dokun': 'Drag or tap', 'Dükkânı aç': 'Open the Shop', 'İlk adaya saldır': 'Attack the first island',
   'Üs kuruluyor…': 'Building the base…', 'Üs savunuldu!': 'Base defended!', 'Üssün yağmalandı': 'Your base was looted',
   'İntikam alındı! Bonus': 'Revenge taken! Bonus', 'Ada fethedildi! Ödül': 'Island conquered! Reward',
@@ -1144,7 +1152,8 @@ const EN = {
   'Kum Kalesi': 'Sand Fort', 'Sis Burnu': 'Fog Cape', 'Taş Geçit': 'Stone Pass', 'Kurt Ormanı': 'Wolf Forest', 'Çelik Koy': 'Steel Cove',
   'Demir Kartallar': 'Iron Eagles', 'Çelik Yumruk': 'Steel Fist', 'Mavi Dalga': 'Blue Wave', 'Kum Fırtınası': 'Sandstorm', 'Gece Bekçileri': 'Night Watch', 'Volkan Taburu': 'Volcano Battalion',
 };
-EN['Taşı'] = 'Move'; Object.assign(EN, { 'Otomatik yerleştir': 'Auto layout', '🧱 Duvar çiz': '🧱 Draw walls', 'Kaydet': 'Save', 'Üs düzeni kaydedildi.': 'Base layout saved.', 'Orası dolu, bina eski yerine döndü.': 'That spot is taken, the building went back.' }); EN_RX.push([/^(?:(.+) seçili · )?Depoda duvar: (\d+)(.*)$/, (m, a, n, r) => `${a ? (EN[a] || a) + ' selected · ' : ''}Walls in storage: ${n}${r.replace(' · Boş yerde sürükle: duvar koy, duvarda sürükle: kaldır', ' · Drag on empty ground: place walls, drag on walls: remove').replace(' · Önizleme: beğendiysen Kaydet', ' · Preview: Save if you like it').replace(' · Binayı sürükleyerek taşı', ' · Drag a building to move it')}`]); EN_RX.push([/^Yeni lig: (.+)! Ödül \+(\S+) altın, \+(\S+) petrol$/, (m, a, b, c) => `New league: ${EN[a] || a}! Reward +${b} gold, +${c} oil`]); EN['Son orduyu yeniden eğit'] = 'Retrain last army'; EN['Petrol ya da ordu yeri yetmiyor'] = 'Not enough oil or army space'; EN_RX.push([/^(\d+) asker sıraya girdi$/, (m, a) => `${a} troops queued`]); EN_RX.push([/^Asker: (\d+) gönderildi, (\d+) kaybedildi$/, (m, a, b) => `Troops: ${a} sent, ${b} lost`], [/^Yıkılan bina: (\S+) · Süre: (\S+)$/, (m, a, b) => `Buildings destroyed: ${a} · Time: ${b}`], [/^En çok kullanılan: (.+) ×(\d+)$/, (m, a, b) => `Most used: ${EN[a] || a} ×${b}`]); Object.assign(EN, { 'Kare hızı': 'Frame rate', 'FPS sayacı': 'FPS counter' }); Object.assign(EN, { 'Sonraki çağ:': 'Next era:', 'Yükseltince bütün üs bu temaya geçer: binalar, duvarlar, çit ve zemin.': 'Upgrade and your whole base switches to this theme: buildings, walls, fence and ground.' }); EN_RX.push([/^Çağ: (.+)$/, (m, a) => 'Era: ' + (EN[a] || a)]); Object.assign(EN, { 'Sahra kampı': 'Field camp', 'Ahşap baraka': 'Wooden barracks', 'Kum torbalı karakol': 'Sandbag outpost', 'Tuğla kışla': 'Brick barracks', 'Beton sığınak': 'Concrete bunker', 'Çelik kale': 'Steel fortress', 'Teknoloji üssü': 'Tech base', 'Elit karargâh': 'Elite headquarters', 'Yeni tema': 'New theme', 'Tema': 'Theme' }); EN_RX.push([/^Yeni tema: (.+)! \(Komuta merkezi (\d+)\)$/, (m, a, b) => 'New theme: ' + (EN[a] || a) + '! (Command center ' + b + ')']); Object.assign(EN, { 'Savunma kayıtları': 'Defense log', 'Yağmaladı': 'Looted', 'Püskürtüldü': 'Repelled', 'İntikam': 'Revenge', 'az önce': 'just now' }); EN_RX.push([/^(\d+) dk önce$/, '$1 min ago'], [/^(\d+) sa önce$/, '$1 h ago'], [/^(\d+) gün önce$/, '$1 d ago']); EN['Müzik'] = 'Music'; Object.assign(EN, { 'Günlük görevler': 'Daily missions', 'Bugün 3 saldırı yap': 'Attack 3 times today', '2 saldırı kazan': 'Win 2 attacks', '1.000 kaynak topla': 'Collect 1,000 resources', '10 asker eğit': 'Train 10 troops', '3 bina kur': 'Build 3 buildings', '1 kez 3 yıldız al': 'Get a 3-star win', 'Al': 'Claim', 'petrol': 'oil' }); EN['Ana ekrana ekle'] = 'Add to home screen'; EN['Ekle'] = 'Add'; Object.assign(EN, { 'Tekrar hoş geldin!': 'Welcome back!', 'Bu sürede:': 'Meanwhile:', 'yoktun.': 'away.', 'Hepsini topla': 'Collect all', 'asker': 'troops', 'sa': 'h' }); Object.assign(EN, { 'Komutan adın': 'Your commander name', 'Üssünün adı': 'Your base name', 'Kayıt': 'Save', 'Dışa aktar': 'Export', 'İçe aktar': 'Import', 'Kopyala': 'Copy', 'Kaydı yükle': 'Load save', 'Kod geçersiz.': 'Invalid code.', 'Kodu buraya yapıştır': 'Paste the code here', 'Kod kopyalandı.': 'Code copied.', 'Kod kopyalandı. Yeni cihazda İçe aktar ile yapıştır.': 'Code copied. Paste it with Import on the new device.', 'Kayıt bu tarayıcıda kalıcı değil. Ayarlar > Kaydı dışa aktar ile yedek al.': 'Saves are not permanent in this browser. Back up with Settings > Export.', 'Üssüm': 'My base', 'Komutan': 'Commander' }); EN['60 FPS sınırı'] = '60 FPS limit'; EN['Hava desteği'] = 'Air strike'; EN['Bombalanacak yere dokun.'] = 'Tap where to bomb.'; EN['Can'] = 'HP'; EN['sn'] = 's'; EN['dk'] = 'min'; EN['Yolu kapatır.'] = 'Blocks the path.';
+EN['Taşı'] = 'Move'; Object.assign(EN, { 'Bilgi': 'Info', 'Topla': 'Collect', 'Eğit': 'Train', 'Ordu': 'Army', 'Araç': 'Vehicles', 'Çağ': 'Era', 'Satır seç': 'Select row', 'Emin misin?': 'Sure?', 'Dolu': 'Max', 'Yeterli kaynak yok.': 'Not enough resources.' });
+EN_RX.push([/^Duvar ×(\d+) \(Seviye (\d+)\)$/, (m, a, b) => `Wall ×${a} (Level ${b})`], [/^(.+) \(Seviye (\d+)\)$/, (m, a, b) => `${EN[a] || a} (Level ${b})`], [/^(\d+) duvar yükseltildi\.$/, (m, a) => `${a} walls upgraded.`], [/^(.+) inşaatı iptal edildi, (\S+) geri geldi\.$/, (m, a, b) => `${EN[a] || a} construction cancelled, ${b} refunded.`], [/^Yükseltme iptal edildi, (\S+) geri geldi\.$/, (m, a) => `Upgrade cancelled, ${a} refunded.`]); Object.assign(EN, { 'Otomatik yerleştir': 'Auto layout', '🧱 Duvar çiz': '🧱 Draw walls', 'Kaydet': 'Save', 'Üs düzeni kaydedildi.': 'Base layout saved.', 'Orası dolu, bina eski yerine döndü.': 'That spot is taken, the building went back.' }); EN_RX.push([/^(?:(.+) seçili · )?Depoda duvar: (\d+)(.*)$/, (m, a, n, r) => `${a ? (EN[a] || a) + ' selected · ' : ''}Walls in storage: ${n}${r.replace(' · Boş yerde sürükle: duvar koy, duvarda sürükle: kaldır', ' · Drag on empty ground: place walls, drag on walls: remove').replace(' · Önizleme: beğendiysen Kaydet', ' · Preview: Save if you like it').replace(' · Binayı sürükleyerek taşı', ' · Drag a building to move it')}`]); EN_RX.push([/^Yeni lig: (.+)! Ödül \+(\S+) altın, \+(\S+) petrol$/, (m, a, b, c) => `New league: ${EN[a] || a}! Reward +${b} gold, +${c} oil`]); EN['Son orduyu yeniden eğit'] = 'Retrain last army'; EN['Petrol ya da ordu yeri yetmiyor'] = 'Not enough oil or army space'; EN_RX.push([/^(\d+) asker sıraya girdi$/, (m, a) => `${a} troops queued`]); EN_RX.push([/^Asker: (\d+) gönderildi, (\d+) kaybedildi$/, (m, a, b) => `Troops: ${a} sent, ${b} lost`], [/^Yıkılan bina: (\S+) · Süre: (\S+)$/, (m, a, b) => `Buildings destroyed: ${a} · Time: ${b}`], [/^En çok kullanılan: (.+) ×(\d+)$/, (m, a, b) => `Most used: ${EN[a] || a} ×${b}`]); Object.assign(EN, { 'Kare hızı': 'Frame rate', 'FPS sayacı': 'FPS counter' }); Object.assign(EN, { 'Sonraki çağ:': 'Next era:', 'Yükseltince bütün üs bu temaya geçer: binalar, duvarlar, çit ve zemin.': 'Upgrade and your whole base switches to this theme: buildings, walls, fence and ground.' }); EN_RX.push([/^Çağ: (.+)$/, (m, a) => 'Era: ' + (EN[a] || a)]); Object.assign(EN, { 'Sahra kampı': 'Field camp', 'Ahşap baraka': 'Wooden barracks', 'Kum torbalı karakol': 'Sandbag outpost', 'Tuğla kışla': 'Brick barracks', 'Beton sığınak': 'Concrete bunker', 'Çelik kale': 'Steel fortress', 'Teknoloji üssü': 'Tech base', 'Elit karargâh': 'Elite headquarters', 'Yeni tema': 'New theme', 'Tema': 'Theme' }); EN_RX.push([/^Yeni tema: (.+)! \(Komuta merkezi (\d+)\)$/, (m, a, b) => 'New theme: ' + (EN[a] || a) + '! (Command center ' + b + ')']); Object.assign(EN, { 'Savunma kayıtları': 'Defense log', 'Yağmaladı': 'Looted', 'Püskürtüldü': 'Repelled', 'İntikam': 'Revenge', 'az önce': 'just now' }); EN_RX.push([/^(\d+) dk önce$/, '$1 min ago'], [/^(\d+) sa önce$/, '$1 h ago'], [/^(\d+) gün önce$/, '$1 d ago']); EN['Müzik'] = 'Music'; Object.assign(EN, { 'Günlük görevler': 'Daily missions', 'Bugün 3 saldırı yap': 'Attack 3 times today', '2 saldırı kazan': 'Win 2 attacks', '1.000 kaynak topla': 'Collect 1,000 resources', '10 asker eğit': 'Train 10 troops', '3 bina kur': 'Build 3 buildings', '1 kez 3 yıldız al': 'Get a 3-star win', 'Al': 'Claim', 'petrol': 'oil' }); EN['Ana ekrana ekle'] = 'Add to home screen'; EN['Ekle'] = 'Add'; Object.assign(EN, { 'Tekrar hoş geldin!': 'Welcome back!', 'Bu sürede:': 'Meanwhile:', 'yoktun.': 'away.', 'Hepsini topla': 'Collect all', 'asker': 'troops', 'sa': 'h' }); Object.assign(EN, { 'Komutan adın': 'Your commander name', 'Üssünün adı': 'Your base name', 'Kayıt': 'Save', 'Dışa aktar': 'Export', 'İçe aktar': 'Import', 'Kopyala': 'Copy', 'Kaydı yükle': 'Load save', 'Kod geçersiz.': 'Invalid code.', 'Kodu buraya yapıştır': 'Paste the code here', 'Kod kopyalandı.': 'Code copied.', 'Kod kopyalandı. Yeni cihazda İçe aktar ile yapıştır.': 'Code copied. Paste it with Import on the new device.', 'Kayıt bu tarayıcıda kalıcı değil. Ayarlar > Kaydı dışa aktar ile yedek al.': 'Saves are not permanent in this browser. Back up with Settings > Export.', 'Üssüm': 'My base', 'Komutan': 'Commander' }); EN['60 FPS sınırı'] = '60 FPS limit'; EN['Hava desteği'] = 'Air strike'; EN['Bombalanacak yere dokun.'] = 'Tap where to bomb.'; EN['Can'] = 'HP'; EN['sn'] = 's'; EN['dk'] = 'min'; EN['Yolu kapatır.'] = 'Blocks the path.';
 // dükkân açıklamaların ilk cümlesini kullanır: ilk cümleler de sözlükte olsun
 for (const [k, v] of Object.entries({ ...EN })) { const a = k.split(/(?<=\.) /), b = v.split(/(?<=\.) /); if (a.length > 1 && a.length === b.length && !EN[a[0]]) EN[a[0]] = b[0]; }
 let LANG = PREF.lang || ((navigator.language || 'tr').toLowerCase().startsWith('tr') ? 'tr' : 'en');
@@ -1395,7 +1404,7 @@ function hud() {
   $('trophy').textContent = S.tr; $('wrk').textContent = `${workers() - busy()}/${workers()}`;
   const n = Object.values(S.army).reduce((a, b) => a + b, 0);
   $('army').textContent = `${armyUsed() - S.q.reduce((a, k) => a + UNITS[k].space, 0)}/${armyCapOf(S.b)}` + (S.q.length ? ` +${S.q.length}` : '');
-  if (sel && $('sheet').classList.contains('on')) sheet(sel, true);
+  if (sel && $('sheet').classList.contains('on')) sheet(sel, true); else if (sel && $('abar').classList.contains('on')) abar(sel, true);
   if ($('shop').classList.contains('on')) shop(true);
 }
 const bubbles = new Map();
@@ -1444,13 +1453,14 @@ function sheet(b, soft) {
   const sig = [b.id, b.lv, full, afford, armyUsed(), S.q.length, Math.floor(S.f / 10), !!b.up, busy(), workers()].join();
   if (soft && sig === sheetSig && b.up) { const l = $('upLeft'); if (l) { l.textContent = fmtT(left(b)); $('upBar').style.width = (1 - left(b) / b.up.total) * 100 + '%'; $('rushC').textContent = fmt(rushCost(b)); } return; }
   if (soft && sig === sheetSig) { const qb = $('qbar'); if (qb) qb.style.width = (S.q.length ? S.qt / UNITS[S.q[0]].time * 100 : 0) + '%'; return; }
-  sheetSig = sig;
+  sheetSig = sig; $('abar').classList.remove('on'); document.body.classList.remove('bsel');
   $('sTitle').textContent = `${t.ad} · Seviye ${b.lv}`;
   $('sText').textContent = t.tanim + (full && b.k !== 'hq' ? ' Daha fazla yükseltmek için Komuta merkezini yükselt.' : '');
-  const st = [`Can ${fmt(hpOf(b))}`];
-  if (t.prod) st.push(`Saatte ${fmt(prodRate(b) * 3600)} ${t.prod.r === 'g' ? 'altın' : 'petrol'}`, `Birikir: ${fmt(prodCap(b))}`);
-  if (t.store) for (const r in t.store) st.push(`Saklar: ${fmt(storeCap(b, r))} ${r === 'g' ? 'altın' : 'petrol'}`);
-  if (t.def) { const d = defStat(b); st.push(`Hasar ${Math.round(d.dmg / d.rate)}/sn`, `Menzil ${d.range}`); }
+  const nb = { ...b, lv: b.lv + 1, up: null }, nx = (f, r = fmt) => { if (full) return r(f(b)); const c = r(f(b)), n = r(f(nb)); return c === n ? c : `${c} → ${n}`; }; // sonraki seviye farkı
+  const st = [`Can ${nx(hpOf)}`];
+  if (t.prod) st.push(`Saatte ${nx(x => prodRate(x) * 3600)} ${t.prod.r === 'g' ? 'altın' : 'petrol'}`, `Birikir: ${nx(prodCap)}`);
+  if (t.store) for (const r in t.store) st.push(`Saklar: ${nx(x => storeCap(x, r))} ${r === 'g' ? 'altın' : 'petrol'}`);
+  if (t.def) { st.push(`Hasar ${nx(x => { const d = defStat(x); return d.dmg / d.rate; }, v => Math.round(v))}/sn`, `Menzil ${defStat(b).range}`); }
   if (t.mine) st.push(`Hasar ${Math.round(t.mine.dmg * lvMul(b.lv))}`);
   if (b.k === 'hq') st.push(`Çağ: ${HQ_TH[clamp(b.lv, 1, 8) - 1].ad}`);
   if (b.k === 'kisla') st.push(`Ordu ${armyUsed()}/${armyCapOf(S.b)}`, `Asker gücü +%${Math.round((troopMul() - 1) * 100)}`);
@@ -1482,14 +1492,49 @@ function sheet(b, soft) {
   row.append(btn('Kapat', 'x', closeSheet));
   $('sheet').classList.add('on'); $('shop').classList.remove('on');
 }
-function closeSheet() { sel = null; $('sheet').classList.remove('on'); }
+function closeSheet() { sel = null; $('sheet').classList.remove('on'); abHide(); }
+// bina seçimi: altta ad + yuvarlak işlem düğmeleri (CoC tarzı). Tam panel yalnız düğmeden açılır.
+let abSig = '', abRow = null, abConfirm = 0;
+function abHide() { $('abar').classList.remove('on'); document.body.classList.remove('bsel'); abRow = null; abSig = ''; if (!EM) emPad(null); }
+function refreshSel(b) { if ($('sheet').classList.contains('on')) sheet(b); else if ($('abar').classList.contains('on')) abar(b); }
+function wallRow(b) { const W0 = S.b.filter(w => w.k === 'duvar'), at = (x, z) => W0.find(w => w.x === x && w.z === z), run = (dx, dz) => { const r = [b]; for (const s of [1, -1]) { let x = b.x + dx * s, z = b.z + dz * s, w; while ((w = at(x, z))) { r.push(w); x += dx * s; z += dz * s; } } return r; };
+  const h = run(1, 0), v = run(0, 1); return h.length >= v.length ? h : v; }
+function cancelUp(b) { const t = T[b.k]; if (!b.up) return;
+  if (b.up.yeni) { const back = Math.floor(t.fiyat / 2); addRes(t.r, back); S.b.splice(S.b.indexOf(b), 1); home.remove(b); if (b.k === 'duvar') home.relink(); closeSheet(); tip(`${t.ad} inşaatı iptal edildi, ${fmt(back)} geri geldi.`); }
+  else { const back = Math.floor(upCost(b) / 2); addRes(t.r, back); delete b.up; home.rebuild(b); abar(b); tip(`Yükseltme iptal edildi, ${fmt(back)} geri geldi.`); }
+  save(); hud(); sfx('click'); }
+function rowUpgrade() { const t = T.duvar; let n = 0; for (const w of [...abRow].sort((a, b) => a.lv - b.lv)) { if (w.up || w.lv >= maxLvOf(w) || S[t.r] < upCost(w)) continue; const sec = upSec(w); if (sec && !freeWorker()) break; sel = w; const lv = w.lv; upgrade(); if (w.lv > lv || w.up) n++; }
+  sel = abRow[0]; tip(n ? `${n} duvar yükseltildi.` : 'Yeterli kaynak yok.'); abar(abRow[0]); }
+function abar(b, soft) {
+  if (W || EM) return; sel = b; const t = T[b.k], full = b.lv >= maxLvOf(b), cost = upCost(b), row = abRow && abRow.includes(b) ? abRow : null;
+  const rowCost = row ? row.filter(w => !w.up && w.lv < maxLvOf(w)).reduce((a, w) => a + upCost(w), 0) : 0;
+  const sig = [b.id, b.lv, !!b.up, b.up ? fmtT(left(b)) : '', b.up ? rushCost(b) <= S.g : '', S[t.r] >= cost, row ? row.length + ':' + rowCost + ':' + (S.g >= rowCost) : '', abConfirm, Math.floor(b.st || 0) > 0, busy()].join();
+  if (soft && sig === abSig) return; abSig = sig;
+  $('abName').textContent = row ? `Duvar ×${row.length} (Seviye ${Math.min(...row.map(w => w.lv))})` : `${t.ad} (Seviye ${b.lv})`;
+  const box = $('abBtns'); box.innerHTML = '';
+  const add = (ic, lbl, fn, cls = '', dis = false, price = '') => { const e = document.createElement('button'); e.className = 'ab ' + cls; e.disabled = dis; e.innerHTML = `${price ? `<i>${price}</i>` : ''}<b>${ic}</b><span>${lbl}</span>`; e.onclick = ev => { ev.stopPropagation(); sfx('click'); fn(); }; box.append(e); };
+  add('ℹ️', 'Bilgi', () => sheet(b));
+  if (b.up) {
+    add('⏩', 'Hızlandır', () => { rush(b); refreshSel(b); }, 'yel', S.g < rushCost(b), `${ICON('g')}${fmt(rushCost(b))}`);
+    add('✖️', abConfirm ? 'Emin misin?' : 'İptal', () => { if (!abConfirm) { abConfirm = 1; abar(b); setTimeout(() => { abConfirm = 0; if (sel === b) abar(b, true); }, 3000); } else { abConfirm = 0; cancelUp(b); } }, 'red', false, `🔨 ${fmtT(left(b))}`);
+  } else if (row) add('⬆️', 'Yükselt', rowUpgrade, 'go', !rowCost || S.g < Math.min(...row.filter(w => w.lv < maxLvOf(w)).map(upCost)), rowCost ? `${ICON('g')}${fmt(rowCost)}` : 'Dolu');
+  else { const sec = upSec(b); add('⬆️', full ? 'Dolu' : 'Yükselt', () => { upgrade(); refreshSel(b); }, 'go', full || S[t.r] < cost || (sec && !freeWorker()), full ? '' : `${ICON(t.r)}${fmt(cost)}${sec ? ' · ' + fmtT(sec) : ''}`); }
+  if (t.prod && !b.up) add(t.prod.r === 'g' ? '🪙' : '🛢️', 'Topla', () => { collect(b); abar(b); }, 'yel', (b.st || 0) < 1);
+  const sp = { kisla: ['🎖️', 'Eğit'], kamp: ['⛺', 'Ordu'], garaj: ['🚙', 'Araç'], hq: ['🏛️', 'Çağ'] }[b.k]; if (sp) add(sp[0], sp[1], () => sheet(b), 'yel');
+  if (b.k === 'duvar' && !row) add('↔️', 'Satır seç', () => { abRow = wallRow(b); abar(b); });
+  add('✏️', 'Taşı', () => { closeSheet(); startEdit(); if (EM) { EM.sel = b; emPad(b); emTxt(); } });
+  // seçim çerçevesi: binanın (ya da duvar sırasının) altında sarı zemin, yeni 3D parça yok
+  const L = row || [b]; let x0 = 99, z0 = 99, x1 = -99, z1 = -99; for (const w of L) { const sz = T[w.k].sz; x0 = Math.min(x0, w.x); z0 = Math.min(z0, w.z); x1 = Math.max(x1, w.x + sz); z1 = Math.max(z1, w.z + sz); }
+  ePad.scale.set(x1 - x0 + 0.2, 1, z1 - z0 + 0.2); ePad.position.set((x0 + x1) / 2 - GW / 2, 0.035, (z0 + z1) / 2 - GD / 2); ePad.material.color.set('#ffd84a'); ePad.material.opacity = 0.55; ePad.visible = true;
+  $('abar').classList.add('on'); document.body.classList.add('bsel'); $('sheet').classList.remove('on');
+}
 function upgrade() {
   const b = sel, t = T[b.k], cost = upCost(b); if (S[t.r] < cost || b.lv >= maxLvOf(b) || b.up) return;
   const sec = upSec(b);
   if (sec && !freeWorker()) { tip('Bütün işçiler meşgul. İşçi kulübesi kur ya da birini hızlandır.'); return; }
   S[t.r] -= cost;
-  if (!sec) { b.lv++; home.rebuild(b); sfx('build'); dust(b); save(); hud(); sheet(b); return; }
-  b.up = { end: Date.now() + sec * 1000, total: sec }; home.rebuild(b); sfx('build'); dust(b); save(); hud(); sheet(b);
+  if (!sec) { b.lv++; home.rebuild(b); sfx('build'); dust(b); save(); hud(); refreshSel(b); return; }
+  b.up = { end: Date.now() + sec * 1000, total: sec }; home.rebuild(b); sfx('build'); dust(b); save(); hud(); refreshSel(b);
 }
 // yeni tema gösterimi: kamera binaya yaklaşır, konfeti, tema adı
 let camFly = null;
@@ -1510,7 +1555,7 @@ function finishUp(b, quiet) {
   if (!b.up) return; const yeni = b.up.yeni; delete b.up; if (!yeni) b.lv++;
   home.rebuild(b); dust(b); if (!quiet) { sfx('star'); const g = home.objs.get(b.id); if (g) floatAt(g.position.x, (LH[b.k] || 2) + 0.6, g.position.z, yeni ? 'Bitti!' : `Seviye ${b.lv}!`); }
   if (b.k === 'hq' && !yeni) { buildHomeFence(); home.reskin(); if (!quiet) themeShow(b); }
-  if (b.k === 'duvar') home.relink(); if (sel === b) sheet(b); save(); hud();
+  if (b.k === 'duvar') home.relink(); if (sel === b) refreshSel(b); save(); hud();
 }
 function checkBuilds() { const now = Date.now(); for (const b of S.b) if (b.up && b.up.end <= now) finishUp(b, !!W); }
 function rush(b) { const c = rushCost(b); if (S.g < c) { tip('Yeterli altın yok.'); return; } S.g -= c; b.up.end = Date.now(); finishUp(b); }
@@ -2262,7 +2307,7 @@ function guideUI() {
   if (!W && !P && !modal && q && qi <= 3 && !S.tutOff) {
     if (q.ok()) { at($('quest')); up = true; ty = $('quest').getBoundingClientRect().bottom + 2; txt = 'Ödülünü al'; }
     else if (qi === 0) { const m = S.b.find(b => b.k === 'maden'); const bb = m && bubbles.get(m.id); if (bb) { at(bb); txt = 'Altına dokun, topla'; } else if (m) { atW(m, 2.6); txt = 'Altın birikince dokun'; } }
-    else if (qi === 1) { if (sel && sel.k === 'kisla') { at(document.querySelector('#sExtra button:not(:disabled)')); txt = 'Asker eğit'; } else { const k = S.b.find(b => b.k === 'kisla'); if (k) { atW(k, 2.9); txt = 'Kışlaya dokun'; } } }
+    else if (qi === 1) { if (sel && sel.k === 'kisla' && $('abar').classList.contains('on')) { at([...document.querySelectorAll('#abBtns .ab')].find(e => e.textContent.includes('Eğit'))); txt = 'Eğit\'e dokun'; } else if (sel && sel.k === 'kisla') { at(document.querySelector('#sExtra button:not(:disabled)')); txt = 'Asker eğit'; } else { const k = S.b.find(b => b.k === 'kisla'); if (k) { atW(k, 2.9); txt = 'Kışlaya dokun'; } } }
     else if (qi === 2) { if ($('map').classList.contains('on')) { at(document.querySelector('#mapList .li.me button')); txt = 'İlk adaya saldır'; } else { at($('atkBtn')); txt = 'Saldır'; } }
     else if (qi === 3) { if ($('shop').classList.contains('on')) { const it = [...document.querySelectorAll('#shopList .item')].find(e => e.querySelector('b').textContent === 'Kasa'); at(it); txt = 'Kasa al'; } else { at($('shopBtn')); txt = 'Dükkânı aç'; } }
   }
@@ -2377,7 +2422,7 @@ cv.addEventListener('pointerup', e => {
   const b = o && S.b.find(x => x.id === o.userData.id); if (!b) return;
   o.userData.sq = 1;
   if (T[b.k].prod && bubbles.has(b.id)) { collect(b); return; }
-  sfx('click'); sheet(b);
+  sfx('click'); abRow = null; abConfirm = 0; abar(b);
 });
 cv.addEventListener('pointercancel', e => { pts.delete(e.pointerId); holding = null; });
 cv.addEventListener('wheel', e => { e.preventDefault(); zoom = clamp(zoom * (e.deltaY < 0 ? 1.1 : 0.9), 0.7, 2.6); resize(); }, { passive: false });
