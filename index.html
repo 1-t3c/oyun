@@ -265,6 +265,7 @@ const clamp = THREE.MathUtils.clamp, rnd = (a, b) => a + Math.random() * (b - a)
 // =====================================================================
 const GW = 28, GD = 24;
 const cntAll = k => cnt(S.b, k) + (k === 'duvar' ? (S.winv || []).length : 0);
+const LH = { tuzak: 0.4, isci: 1.6, ucak: 1.8, tel: 0.6, kamp: 1.4, garaj: 2.3, hq: 4.9, maden: 1.9, pompa: 2.6, kasa: 2.4, tank: 2.8, mg: 1.3, kule: 4.1, havan: 1.9, kisla: 2.6, duvar: 1.2, mayin: 0.5 }; // bina boyları (iskele ve etiket için; üs çizilmeden önce tanımlı olmalı)
 const isMine = k => k === 'mayin' || k === 'tuzak';
 const AREAS = [[4, 3, 24, 21], [2, 1, 26, 23], [0, 0, 28, 24]];
 const AREA_COST = [0, 1000, 5000], AREA_HQ = [0, 2, 4];
@@ -395,6 +396,20 @@ const freeWorker = () => TEST || busy() < workers();
 const fmtT = s => { s = Math.max(0, Math.ceil(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return h ? `${h}sa ${m}dk` : m ? `${m}:${String(x).padStart(2, '0')}` : `${x} sn`; };
 const left = b => (b.up.end - Date.now()) / 1000;
 const rushCost = b => Math.max(1, Math.ceil(left(b) / 3));
+// kayıt onarımı: bozuk/eski alanları düzeltir, hiçbir şeyi silmez (yalnız tanınmayan bina türü atlanır)
+let saveFixed = false;
+function repairSave(hard) {
+  if (!Array.isArray(S.b)) S.b = fresh().b;
+  S.b = S.b.filter(b => b && T[b.k]); let mx = 0;
+  for (const b of S.b) { b.lv = clamp(Math.floor(+b.lv) || 1, 1, 8); b.x = Math.floor(+b.x) || 0; b.z = Math.floor(+b.z) || 0; mx = Math.max(mx, +b.id || 0);
+    if (b.up && !(b.up.end > 0 && b.up.total > 0)) delete b.up; if (hard && b.up) { if (!b.up.yeni) b.lv = clamp(b.lv + 1, 1, 8); delete b.up; } }
+  if (!S.b.some(b => b.k === 'hq')) S.b.unshift({ id: ++mx, k: 'hq', x: 12, z: 10, lv: 1 });
+  if (!(S.nid > mx)) S.nid = mx + 1;
+  if (!S.army || typeof S.army !== 'object') S.army = {}; for (const k in S.army) if (!UNITS[k]) delete S.army[k];
+  S.q = Array.isArray(S.q) ? S.q.filter(k => UNITS[k]) : []; S.qt = +S.qt || 0;
+  if (!Array.isArray(S.winv)) S.winv = []; if (!isFinite(S.g)) S.g = 600; if (!isFinite(S.f)) S.f = 400; if (!isFinite(S.tr)) S.tr = 0;
+}
+try { repairSave(false); } catch (e) {}
 // yokken üretim
 const AWAY = { sec: 0, g: 0, f: 0, tr: 0 };
 { const away = Math.min((Date.now() - S.t) / 1000, 12 * 3600); AWAY.sec = S.t ? away : 0; for (const b of S.b) if (T[b.k].prod) { const st0 = b.st || 0; b.st = Math.min(prodCap(b), st0 + prodRate(b) * away); AWAY[T[b.k].prod.r] += b.st - st0; }
@@ -958,7 +973,6 @@ function lvDeco(g, b, enemy) {
   flag(e, -e); if (b.lv >= 7) flag(-e, e);
   if (b.lv >= 5) { const r = mesh(new THREE.TorusGeometry(sz * 0.5 - 0.08, 0.035, 4, 4), gold, 0, 0.05, 0, g); r.rotation.set(Math.PI / 2, 0, Math.PI / 4); r.scale.set(1.41, 1.41, 1); }
 }
-const LH = { tuzak: 0.4, isci: 1.6, ucak: 1.8, tel: 0.6, kamp: 1.4, garaj: 2.3, hq: 4.9, maden: 1.9, pompa: 2.6, kasa: 2.4, tank: 2.8, mg: 1.3, kule: 4.1, havan: 1.9, kisla: 2.6, duvar: 1.2, mayin: 0.5 };
 class Base {
   constructor(bs, island, enemy, noLbl) { this.era = baseEra(bs); if (island.userData.fence) { eraSkin(island.userData.fence, this.era); if (island.userData.ground) island.remove(island.userData.ground); island.userData.ground = eraGround(island, [0, 0, GW, GD], this.era); } this.noLbl = noLbl; this.bs = bs; this.island = island; this.enemy = enemy; this.g = new THREE.Group(); island.add(this.g); this.objs = new Map(); this.lbl = new Map(); this.links = new THREE.Group(); this.g.add(this.links); bs.forEach(b => this.spawn(b, false)); this.relink(); }
   spawn(b, pop = true) {
@@ -984,7 +998,11 @@ class Base {
   }
   dispose() { this.island.remove(this.g); for (const d of this.lbl.values()) d.remove(); this.lbl.clear(); }
 }
-let home = new Base(S.b, homeIsland, false);
+let home;
+{ const n0 = homeIsland.children.length;
+  try { home = new Base(S.b, homeIsland, false); }
+  catch (e) { console.error('kayıt yüklenemedi, onarılıyor', e); while (homeIsland.children.length > n0) homeIsland.remove(homeIsland.children[homeIsland.children.length - 1]); document.querySelectorAll('#labels .lbl').forEach(d => d.remove());
+    repairSave(true); saveFixed = true; home = new Base(S.b, homeIsland, false); } }
 buildHomeFence();
 
 // =====================================================================
@@ -1159,7 +1177,7 @@ const EN = {
   'Kum Kalesi': 'Sand Fort', 'Sis Burnu': 'Fog Cape', 'Taş Geçit': 'Stone Pass', 'Kurt Ormanı': 'Wolf Forest', 'Çelik Koy': 'Steel Cove',
   'Demir Kartallar': 'Iron Eagles', 'Çelik Yumruk': 'Steel Fist', 'Mavi Dalga': 'Blue Wave', 'Kum Fırtınası': 'Sandstorm', 'Gece Bekçileri': 'Night Watch', 'Volkan Taburu': 'Volcano Battalion',
 };
-EN['Taşı'] = 'Move'; Object.assign(EN, { 'Vazgeç': 'Cancel', 'Test modu (sınırsız)': 'Test mode (unlimited)', 'Kapat': 'Close', 'Anında': 'Instant', 'Yeni binalar ve bütün binalar için bir seviye daha açılır': 'Unlocks new buildings and one more level for every building' });
+EN['Taşı'] = 'Move'; EN['Kayıt onarıldı.'] = 'Save repaired.'; Object.assign(EN, { 'Vazgeç': 'Cancel', 'Test modu (sınırsız)': 'Test mode (unlimited)', 'Kapat': 'Close', 'Anında': 'Instant', 'Yeni binalar ve bütün binalar için bir seviye daha açılır': 'Unlocks new buildings and one more level for every building' });
 EN_RX.push([/^(.+) → Seviye (\d+)$/, (m, a, b) => `${EN[a] || a} → Level ${b}`], [/^Can: /, 'HP: '], [/^Altın üretimi: /, 'Gold production: '], [/^Petrol üretimi: /, 'Oil production: '], [/^Birikim: /, 'Holds: '], [/^Altın kapasitesi: /, 'Gold capacity: '], [/^Petrol kapasitesi: /, 'Oil capacity: '], [/^Hasar: /, 'Damage: '], [/^Ordu yeri: /, 'Army space: '], [/^Fiyat: /, 'Cost: '], [/ · Süre: /, ' · Time: '], [/ \(her biri\)$/, ' (each)']); Object.assign(EN, { 'Sahra': 'Desert', 'Ahşap': 'Wood', 'Kum torbası': 'Sandbag', 'Tuğla': 'Brick', 'Beton': 'Concrete', 'Çelik': 'Steel', 'Teknoloji': 'Tech', 'Elit': 'Elite' }); EN_RX.push([/^Görünüm: ([^→]+?)(?: → (.+))?$/, (m, a, b) => 'Look: ' + (EN[a] || a) + (b ? ' → ' + (EN[b] || b) : '')]); Object.assign(EN, { 'Bilgi': 'Info', 'Topla': 'Collect', 'Eğit': 'Train', 'Ordu': 'Army', 'Araç': 'Vehicles', 'Çağ': 'Era', 'Satır seç': 'Select row', 'Emin misin?': 'Sure?', 'Dolu': 'Max', 'Yeterli kaynak yok.': 'Not enough resources.' });
 EN_RX.push([/^Duvar ×(\d+) \(Seviye (\d+)\)$/, (m, a, b) => `Wall ×${a} (Level ${b})`], [/^(.+) \(Seviye (\d+)\)$/, (m, a, b) => `${EN[a] || a} (Level ${b})`], [/^(\d+) duvar yükseltildi\.$/, (m, a) => `${a} walls upgraded.`], [/^(.+) inşaatı iptal edildi, (\S+) geri geldi\.$/, (m, a, b) => `${EN[a] || a} construction cancelled, ${b} refunded.`], [/^Yükseltme iptal edildi, (\S+) geri geldi\.$/, (m, a) => `Upgrade cancelled, ${a} refunded.`]); Object.assign(EN, { 'Otomatik yerleştir': 'Auto layout', '🧱 Duvar çiz': '🧱 Draw walls', 'Kaydet': 'Save', 'Üs düzeni kaydedildi.': 'Base layout saved.', 'Orası dolu, bina eski yerine döndü.': 'That spot is taken, the building went back.' }); EN_RX.push([/^(?:(.+) seçili · )?Depoda duvar: (\d+)(.*)$/, (m, a, n, r) => `${a ? (EN[a] || a) + ' selected · ' : ''}Walls in storage: ${n}${r.replace(' · Boş yerde sürükle: duvar koy, duvarda sürükle: kaldır', ' · Drag on empty ground: place walls, drag on walls: remove').replace(' · Önizleme: beğendiysen Kaydet', ' · Preview: Save if you like it').replace(' · Binayı sürükleyerek taşı', ' · Drag a building to move it')}`]); EN_RX.push([/^Yeni lig: (.+)! Ödül \+(\S+) altın, \+(\S+) petrol$/, (m, a, b, c) => `New league: ${EN[a] || a}! Reward +${b} gold, +${c} oil`]); EN['Son orduyu yeniden eğit'] = 'Retrain last army'; EN['Petrol ya da ordu yeri yetmiyor'] = 'Not enough oil or army space'; EN_RX.push([/^(\d+) asker sıraya girdi$/, (m, a) => `${a} troops queued`]); EN_RX.push([/^Asker: (\d+) gönderildi, (\d+) kaybedildi$/, (m, a, b) => `Troops: ${a} sent, ${b} lost`], [/^Yıkılan bina: (\S+) · Süre: (\S+)$/, (m, a, b) => `Buildings destroyed: ${a} · Time: ${b}`], [/^En çok kullanılan: (.+) ×(\d+)$/, (m, a, b) => `Most used: ${EN[a] || a} ×${b}`]); Object.assign(EN, { 'Kare hızı': 'Frame rate', 'FPS sayacı': 'FPS counter' }); Object.assign(EN, { 'Sonraki çağ:': 'Next era:', 'Yükseltince çit ve zemin bu temaya geçer. Diğer binalar kendi seviyelerine göre değişir.': 'Upgrade and the fence and ground switch to this theme. Other buildings change with their own level.' }); EN_RX.push([/^Çağ: (.+)$/, (m, a) => 'Era: ' + (EN[a] || a)]); Object.assign(EN, { 'Sahra kampı': 'Field camp', 'Ahşap baraka': 'Wooden barracks', 'Kum torbalı karakol': 'Sandbag outpost', 'Tuğla kışla': 'Brick barracks', 'Beton sığınak': 'Concrete bunker', 'Çelik kale': 'Steel fortress', 'Teknoloji üssü': 'Tech base', 'Elit karargâh': 'Elite headquarters', 'Yeni tema': 'New theme', 'Tema': 'Theme' }); EN_RX.push([/^Yeni tema: (.+)! \(Komuta merkezi (\d+)\)$/, (m, a, b) => 'New theme: ' + (EN[a] || a) + '! (Command center ' + b + ')']); Object.assign(EN, { 'Savunma kayıtları': 'Defense log', 'Yağmaladı': 'Looted', 'Püskürtüldü': 'Repelled', 'İntikam': 'Revenge', 'az önce': 'just now' }); EN_RX.push([/^(\d+) dk önce$/, '$1 min ago'], [/^(\d+) sa önce$/, '$1 h ago'], [/^(\d+) gün önce$/, '$1 d ago']); EN['Müzik'] = 'Music'; Object.assign(EN, { 'Günlük görevler': 'Daily missions', 'Bugün 3 saldırı yap': 'Attack 3 times today', '2 saldırı kazan': 'Win 2 attacks', '1.000 kaynak topla': 'Collect 1,000 resources', '10 asker eğit': 'Train 10 troops', '3 bina kur': 'Build 3 buildings', '1 kez 3 yıldız al': 'Get a 3-star win', 'Al': 'Claim', 'petrol': 'oil' }); EN['Ana ekrana ekle'] = 'Add to home screen'; EN['Ekle'] = 'Add'; Object.assign(EN, { 'Tekrar hoş geldin!': 'Welcome back!', 'Bu sürede:': 'Meanwhile:', 'yoktun.': 'away.', 'Hepsini topla': 'Collect all', 'asker': 'troops', 'sa': 'h' }); Object.assign(EN, { 'Komutan adın': 'Your commander name', 'Üssünün adı': 'Your base name', 'Kayıt': 'Save', 'Dışa aktar': 'Export', 'İçe aktar': 'Import', 'Kopyala': 'Copy', 'Kaydı yükle': 'Load save', 'Kod geçersiz.': 'Invalid code.', 'Kodu buraya yapıştır': 'Paste the code here', 'Kod kopyalandı.': 'Code copied.', 'Kod kopyalandı. Yeni cihazda İçe aktar ile yapıştır.': 'Code copied. Paste it with Import on the new device.', 'Kayıt bu tarayıcıda kalıcı değil. Ayarlar > Kaydı dışa aktar ile yedek al.': 'Saves are not permanent in this browser. Back up with Settings > Export.', 'Üssüm': 'My base', 'Komutan': 'Commander' }); EN['60 FPS sınırı'] = '60 FPS limit'; EN['Hava desteği'] = 'Air strike'; EN['Bombalanacak yere dokun.'] = 'Tap where to bomb.'; EN['Can'] = 'HP'; EN['sn'] = 's'; EN['dk'] = 'min'; EN['Yolu kapatır.'] = 'Blocks the path.';
 // dükkân açıklamaların ilk cümlesini kullanır: ilk cümleler de sözlükte olsun
@@ -2538,6 +2556,7 @@ function animIdle(u, t, id) {
   if (u.gun && u.gun.parent) u.gun.rotation.y = Math.sin(t * 0.5 + id * 1.7) * 1.3;
 }
 
+if (saveFixed) setTimeout(() => { tip('Kayıt onarıldı.', 5); save(); }, 1500);
 window.__oyun = { get S() { return S; }, get W() { return W; }, renderer, sun, scene, loop, AWAY, exportCode, importCode, doStrike, cellCenter, shop, startPlace, sheet, ok: () => $('pOk').click(), startWar, deploy, finishWar, goHome, collect, train, tick, startRaid, daylight: () => daylight(), get cam() { return cam; }, T, home: () => home };
 function showName() { $('bname').textContent = (S.base || 'Üssüm') + ' · ' + myName(); $('bname').style.display = W ? 'none' : ''; }
 showName();
