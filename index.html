@@ -432,14 +432,14 @@ function bake(grp, cast) {
     gg.applyMatrix4(inv.clone().multiply(m.matrixWorld)); by.get(k).gs.push(gg); grp.remove(m); }
   for (const { mat, gs } of by.values()) { const mg = mergeGeometries(gs); if (!mg) continue; const o = new THREE.Mesh(mg, mat); o.castShadow = !!cast; o.receiveShadow = true; grp.add(o); }
 }
-function fence(parent, A) {
-  const f = new THREE.Group(); parent.add(f);
+function fence(parent, A, th) {
+  const f = new THREE.Group(); parent.add(f); const [PC, RC] = th ? th.fence : ['#8b5a2b', '#a06a35'], tall = th && HQ_TH.indexOf(th) >= 3 ? 1.25 : 0.9;
   const x0 = A[0] - GW / 2 - 0.4, x1 = A[2] - GW / 2 + 0.4, z0 = A[1] - GD / 2 - 0.4, z1 = A[3] - GD / 2 + 0.4;
   const nx = Math.round((x1 - x0) / 2), nz = Math.round((z1 - z0) / 2);
-  for (let i = 0; i <= nx; i++) for (const z of [z0, z1]) mesh(rbox(0.25, 0.9, 0.25, 0.06), '#8b5a2b', x0 + (x1 - x0) * i / nx, 0.45, z, f);
-  for (let i = 1; i < nz; i++) for (const x of [x0, x1]) mesh(rbox(0.25, 0.9, 0.25, 0.06), '#8b5a2b', x, 0.45, z0 + (z1 - z0) * i / nz, f);
-  mesh(rbox(x1 - x0, 0.12, 0.12, 0.04), '#a06a35', (x0 + x1) / 2, 0.7, z0, f); mesh(rbox(x1 - x0, 0.12, 0.12, 0.04), '#a06a35', (x0 + x1) / 2, 0.7, z1, f);
-  mesh(rbox(0.12, 0.12, z1 - z0, 0.04), '#a06a35', x0, 0.7, (z0 + z1) / 2, f); mesh(rbox(0.12, 0.12, z1 - z0, 0.04), '#a06a35', x1, 0.7, (z0 + z1) / 2, f);
+  for (let i = 0; i <= nx; i++) for (const z of [z0, z1]) mesh(rbox(0.25, tall, 0.25, 0.06), PC, x0 + (x1 - x0) * i / nx, tall / 2, z, f);
+  for (let i = 1; i < nz; i++) for (const x of [x0, x1]) mesh(rbox(0.25, tall, 0.25, 0.06), PC, x, tall / 2, z0 + (z1 - z0) * i / nz, f);
+  mesh(rbox(x1 - x0, 0.12, 0.12, 0.04), RC, (x0 + x1) / 2, tall * 0.78, z0, f); mesh(rbox(x1 - x0, 0.12, 0.12, 0.04), RC, (x0 + x1) / 2, tall * 0.78, z1, f);
+  mesh(rbox(0.12, 0.12, z1 - z0, 0.04), RC, x0, tall * 0.78, (z0 + z1) / 2, f); mesh(rbox(0.12, 0.12, z1 - z0, 0.04), RC, x1, tall * 0.78, (z0 + z1) / 2, f);
   bake(f); return f;
 }
 function island(grass, sand, noFence) {
@@ -477,7 +477,7 @@ function island(grass, sand, noFence) {
 const homeIsland = island('#7cc04f', '#c9a46a', true);
 let homeFence = null, lockedMesh = null;
 function buildHomeFence() {
-  if (homeFence) homeIsland.remove(homeFence); homeFence = fence(homeIsland, AREAS[S.area || 0]);
+  if (homeFence) homeIsland.remove(homeFence); homeFence = fence(homeIsland, AREAS[S.area || 0], hqTheme());
   if (lockedMesh) homeIsland.remove(lockedMesh);
   const A = AREAS[S.area || 0]; if (S.area >= 2) { lockedMesh = null; return; }
   // kilitli arazi biraz koyu
@@ -486,7 +486,6 @@ function buildHomeFence() {
   lockedMesh = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: '#2d4a1a', transparent: true, opacity: 0.28, depthWrite: false }), cells.length);
   const m4 = new THREE.Matrix4(); cells.forEach(([x, z], i) => { m4.makeTranslation(x + 0.5 - GW / 2, 0.015, z + 0.5 - GD / 2); lockedMesh.setMatrixAt(i, m4); }); homeIsland.add(lockedMesh);
 }
-buildHomeFence();
 // tekne ve martılar
 const boat = new THREE.Group(); homeIsland.add(boat);
 { const h = mesh(rbox(2.2, 0.5, 0.9, 0.2), '#f4f1e8', 0, -0.8, 0, boat); mesh(rbox(2.0, 0.12, 0.8, 0.05), '#b5562f', 0, -0.5, 0, boat); mesh(rbox(0.6, 0.4, 0.6, 0.08), '#4aa3e0', -0.3, -0.3, 0, boat);
@@ -508,21 +507,7 @@ grid.scale.z = GD / GW; grid.position.y = 0.02; grid.material.transparent = true
 // =====================================================================
 const sandbagRing = (g, r, n, y = 0.14, c1 = '#c8ab70', c2 = '#bfa36c') => { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; mesh(rbox(0.55, 0.28, 0.38, 0.13), i % 2 ? c1 : c2, Math.cos(a) * r, y, Math.sin(a) * r, g).rotation.y = -a + Math.PI / 2; } };
 const B = {
-  hq(g, b, en) {
-    mesh(rbox(3.8, 0.25, 3.8, 0.1), '#9c8a6a', 0, 0.12, 0, g);
-    mesh(rbox(3.0, 1.5, 3.0, 0.16), en ? '#bfa98a' : '#c8b58a', 0, 1, 0, g);
-    const roof = en ? '#7a3b2e' : '#5a7a33';
-    mesh(rbox(3.3, 0.25, 3.3, 0.1), roof, 0, 1.85, 0, g);
-    mesh(rbox(1.8, 0.9, 1.8, 0.14), '#b8a57a', -0.3, 2.4, -0.3, g);
-    mesh(rbox(2.0, 0.2, 2.0, 0.08), roof, -0.3, 2.95, -0.3, g);
-    if (b.lv >= 3) { mesh(rbox(1.0, 0.7, 1.0, 0.1), '#a8956a', -0.3, 3.4, -0.3, g); mesh(rbox(1.2, 0.15, 1.2, 0.06), roof, -0.3, 3.8, -0.3, g); }
-    mesh(rbox(0.8, 1.0, 0.1, 0.05), '#6b4a2b', 0, 0.75, 1.52, g);
-    for (const x of [-1, 1]) mesh(rbox(0.5, 0.4, 0.08, 0.04), '#9fd3ff', x, 1.15, 1.52, g);
-    mesh(cyl(0.04, 0.04, 1.6, 8), '#ccc', 0.4, 3.8, -0.6, g);
-    const dish = mesh(new THREE.SphereGeometry(0.35, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), '#e8e8e8', -0.8, 3.05 + (b.lv >= 3 ? 0.9 : 0), 0.2, g); dish.rotation.x = -0.6; g.userData.dish = dish;
-    g.userData.flag = mesh(rbox(0.8, 0.5, 0.04, 0.02), en ? '#d63a3a' : '#2f6fd6', 0.82, 4.35, -0.6, g);
-    for (const [x, z] of [[-1.7, 1.7], [1.7, 1.7]]) for (let i = 0; i < 2; i++) mesh(rbox(0.6, 0.28, 0.4, 0.13), '#cdb27a', x + (i - 0.5) * 0.3, 0.14 + i * 0.27, z, g);
-  },
+  hq(g, b, en) { HQ_TH[clamp(b.lv, 1, 8) - 1].f(g, en); },
   maden(g, b) {
     mesh(rbox(2.9, 0.12, 2.9, 0.05), '#a7865a', 0, 0.06, 0, g);
     mesh(sph(1.2, 12, 8), '#8d8a80', -0.3, 0.35, -0.4, g).scale.set(1.2, 0.9, 1);
@@ -706,9 +691,91 @@ function scaffold(g, sz, h, yeni) {
   g.userData.scaffold = s;
 }
 // seviye süsü: 3+ bayrak, 5+ altın tepe ve taban şeridi, 7+ ikinci bayrak
+// ===== KOMUTA MERKEZİ TEMALARI: her seviye ayrı yapı + üs çiti/bayrak havası =====
+const glow = c => mats['g' + c] || (mats['g' + c] = new THREE.MeshBasicMaterial({ color: c }));
+function hqFlag(g, en, x, h, z, col) { mesh(cyl(0.04, 0.04, h, 8), '#cfcfcf', x, h / 2, z, g); g.userData.flag = mesh(rbox(0.8, 0.5, 0.04, 0.02), en ? '#d63a3a' : col, x + 0.42, h - 0.3, z, g); }
+function hqDish(g, x, y, z, s = 0.35) { const d = mesh(new THREE.SphereGeometry(s, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), '#e8e8e8', x, y, z, g); d.rotation.x = -0.6; g.userData.dish = d; }
+function bags(g, x0, z0, x1, z1, rows, col = '#cdb27a') { const n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / 0.55)), ang = Math.atan2(z1 - z0, x1 - x0);
+  for (let r = 0; r < rows; r++) for (let i = 0; i <= n; i++) { const t = (i + (r % 2) * 0.5) / n; if (t > 1) continue; const m = mesh(rbox(0.55, 0.26, 0.38, 0.12), r % 2 ? col : '#c4a86f', x0 + (x1 - x0) * t, 0.13 + r * 0.25, z0 + (z1 - z0) * t, g); m.rotation.y = -ang; } }
+const HQ_TH = [
+  { ad: 'Sahra kampı', fence: ['#8b5a2b', '#a06a35'], flag: '#2f6fd6', f(g, en) { // çadır + sandıklar + kamp ateşi
+    mesh(rbox(3.6, 0.12, 3.6, 0.05), '#a8946c', 0, 0.06, 0, g);
+    const tent = mesh(new THREE.CylinderGeometry(0.01, 1.75, 1.9, 4, 1), en ? '#8a6a4a' : '#6f7f3f', -0.2, 1.05, -0.2, g); tent.rotation.y = Math.PI / 4; tent.scale.set(1.15, 1, 1);
+    mesh(rbox(0.6, 0.9, 0.06, 0.03), '#3d3a2a', -0.2, 0.5, 1.02, g);
+    for (const [x, z] of [[1.3, 1.2], [1.35, 0.55], [0.95, 1.3]]) mesh(rbox(0.5, 0.42, 0.5, 0.05), '#9b6b3a', x, 0.27, z, g);
+    mesh(cyl(0.32, 0.36, 0.12, 10), '#6f6a62', -1.25, 0.1, 1.25, g); mesh(new THREE.ConeGeometry(0.2, 0.42, 7), '#ff9a2a', -1.25, 0.36, 1.25, g, glow('#ff9a2a'));
+    hqFlag(g, en, 1.3, 2.4, -1.3, '#2f6fd6'); hqDish(g, -1.3, 0.35, -1.2, 0.28); } },
+  { ad: 'Ahşap baraka', fence: ['#7a4a22', '#9a6430'], flag: '#2f6fd6', f(g, en) {
+    mesh(rbox(3.8, 0.2, 3.8, 0.08), '#9c8a6a', 0, 0.1, 0, g);
+    mesh(rbox(3.0, 1.5, 2.6, 0.06), en ? '#a77a4c' : '#b9874f', 0, 0.95, -0.1, g);
+    for (let i = 0; i < 5; i++) mesh(rbox(3.04, 0.05, 2.64, 0.02), '#8f6236', 0, 0.35 + i * 0.3, -0.1, g);
+    for (const sx of [-1, 1]) { const r = mesh(rbox(3.4, 0.14, 1.75, 0.04), en ? '#7a3b2e' : '#6b4a2b', 0, 2.05, -0.1 + sx * 0.62, g); r.rotation.x = sx * 0.62; }
+    mesh(rbox(0.8, 1.0, 0.1, 0.05), '#5a3a1e', 0, 0.7, 1.22, g); for (const x of [-1, 1]) mesh(rbox(0.5, 0.4, 0.08, 0.04), '#9fd3ff', x, 1.1, 1.22, g);
+    mesh(rbox(3.2, 0.1, 0.7, 0.03), '#8f6236', 0, 0.25, 1.55, g);
+    hqFlag(g, en, 1.55, 3.2, -1.5, '#2f6fd6'); hqDish(g, -1.0, 2.55, -0.1, 0.3); } },
+  { ad: 'Kum torbalı karakol', fence: ['#b8975e', '#cdb27a'], flag: '#2f6fd6', f(g, en) {
+    mesh(rbox(3.8, 0.2, 3.8, 0.08), '#a89670', 0, 0.1, 0, g);
+    bags(g, -1.7, -1.7, 1.7, -1.7, 3); bags(g, -1.7, -1.7, -1.7, 1.7, 3); bags(g, 1.7, -1.7, 1.7, 1.7, 3); bags(g, -1.7, 1.7, -0.5, 1.7, 3); bags(g, 0.5, 1.7, 1.7, 1.7, 3);
+    mesh(rbox(2.2, 1.4, 2.2, 0.1), en ? '#a99070' : '#bda77a', 0, 0.9, -0.2, g); mesh(rbox(2.6, 0.18, 2.6, 0.06), en ? '#7a3b2e' : '#5a6a33', 0, 1.7, -0.2, g);
+    // gözetleme kulesi
+    for (const x of [-0.45, 0.45]) for (const z of [-0.65, 0.25]) mesh(rbox(0.12, 1.6, 0.12, 0.03), '#7a5230', x - 0.1, 2.6, z - 0.2, g);
+    mesh(rbox(1.3, 0.12, 1.3, 0.04), '#9b6b3a', -0.1, 3.4, -0.4, g); mesh(rbox(1.4, 0.5, 1.4, 0.05), '#cdb27a', -0.1, 3.7, -0.4, g); mesh(new THREE.ConeGeometry(1.0, 0.6, 4), en ? '#7a3b2e' : '#5a6a33', -0.1, 4.25, -0.4, g).rotation.y = Math.PI / 4;
+    mesh(rbox(0.7, 0.9, 0.1, 0.04), '#5a3a1e', 0, 0.6, 0.92, g);
+    hqFlag(g, en, 1.4, 3.6, -1.35, '#2f6fd6'); hqDish(g, 0.9, 2.0, 0.4, 0.32); } },
+  { ad: 'Tuğla kışla', fence: ['#9a4a35', '#b65e45'], flag: '#2f6fd6', f(g, en) {
+    mesh(rbox(3.8, 0.25, 3.8, 0.1), '#9a948a', 0, 0.12, 0, g);
+    mesh(rbox(3.2, 1.4, 2.8, 0.06), en ? '#9a4f3c' : '#b35a40', 0, 0.95, -0.1, g); mesh(rbox(3.3, 0.12, 2.9, 0.03), '#d9cbb4', 0, 1.7, -0.1, g);
+    mesh(rbox(2.4, 1.1, 2.0, 0.06), en ? '#9a4f3c' : '#b35a40', -0.2, 2.3, -0.3, g); mesh(rbox(2.6, 0.16, 2.2, 0.04), '#5a5550', -0.2, 2.92, -0.3, g);
+    for (let r = 0; r < 4; r++) mesh(rbox(3.22, 0.03, 2.82, 0.01), '#8e4532', 0, 0.45 + r * 0.33, -0.1, g);
+    for (const x of [-1.05, -0.35, 0.35, 1.05]) mesh(rbox(0.38, 0.45, 0.06, 0.03), '#9fd3ff', x, 1.15, 1.32, g);
+    for (const x of [-0.85, 0.45]) mesh(rbox(0.4, 0.4, 0.06, 0.03), '#9fd3ff', x, 2.35, 0.72, g);
+    mesh(rbox(0.8, 1.0, 0.1, 0.04), '#4a3524', 0, 0.75, 1.32, g); mesh(rbox(1.2, 0.08, 0.5, 0.03), '#5a5550', 0, 1.32, 1.5, g);
+    mesh(rbox(0.4, 1.0, 0.4, 0.05), '#8e4532', 0.8, 3.3, -0.9, g);
+    hqFlag(g, en, -1.25, 4.4, -1.1, '#2f6fd6'); hqDish(g, 0.6, 3.05, 0.3, 0.34); } },
+  { ad: 'Beton sığınak', fence: ['#8f9290', '#a9aba7'], flag: '#2f6fd6', f(g, en) {
+    mesh(rbox(3.9, 0.25, 3.9, 0.08), '#7d807c', 0, 0.12, 0, g);
+    mesh(new THREE.CylinderGeometry(1.45, 1.95, 1.6, 4, 1), en ? '#8a857c' : '#9ea29e', 0, 1.05, 0, g).rotation.y = Math.PI / 4;
+    mesh(new THREE.CylinderGeometry(0.95, 1.3, 1.1, 4, 1), en ? '#8a857c' : '#a9ada8', 0, 2.4, 0, g).rotation.y = Math.PI / 4;
+    for (const [x, z, ry] of [[0, 1.42, 0], [1.42, 0, Math.PI / 2]]) { const sl = mesh(rbox(1.3, 0.14, 0.06, 0.03), '#1f2326', x, 1.25, z, g); sl.rotation.y = ry; }
+    mesh(rbox(0.9, 0.9, 0.3, 0.05), '#5d615e', 0, 0.6, 1.6, g); mesh(rbox(0.6, 0.7, 0.05, 0.03), '#3a3e40', 0, 0.55, 1.77, g);
+    mesh(rbox(1.0, 0.14, 1.0, 0.04), '#6c706c', 0, 3.0, 0, g);
+    bags(g, -1.8, 1.8, -0.7, 1.8, 2, '#8a8f6a'); bags(g, 0.7, 1.8, 1.8, 1.8, 2, '#8a8f6a');
+    hqFlag(g, en, -0.3, 4.5, -0.3, '#2f6fd6'); hqDish(g, 0.45, 3.1, 0.35, 0.36); } },
+  { ad: 'Çelik kale', fence: ['#5d6873', '#7d8a96'], flag: '#2f6fd6', f(g, en) {
+    mesh(rbox(3.9, 0.3, 3.9, 0.08), '#5f646a', 0, 0.15, 0, g);
+    mesh(rbox(2.8, 2.0, 2.8, 0.08), en ? '#a08a80' : '#9fb0bf', 0, 1.3, 0, g);
+    for (const x of [-1.45, 1.45]) for (const z of [-1.45, 1.45]) { mesh(cyl(0.45, 0.5, 2.6, 8), en ? '#8f7a70' : '#8597a8', x, 1.45, z, g); mesh(cyl(0.55, 0.55, 0.18, 8), '#6a7783', x, 2.8, z, g); }
+    mesh(rbox(1.8, 0.9, 1.8, 0.06), '#b3c0cc', 0, 2.75, 0, g);
+    for (const x of [-0.7, 0, 0.7]) mesh(rbox(0.36, 0.2, 0.06, 0.02), '#ffd66a', x, 1.6, 1.42, g, glow('#ffd66a'));
+    mesh(rbox(0.9, 1.1, 0.1, 0.03), '#3c444c', 0, 0.85, 1.42, g);
+    // dönen radar
+    mesh(cyl(0.08, 0.08, 0.9, 8), '#cfd6dc', 0.3, 3.65, 0.3, g); const rd = new THREE.Group(); rd.position.set(0.3, 4.1, 0.3); g.add(rd); mesh(rbox(1.3, 0.5, 0.06, 0.03), '#e9eef2', 0, 0, 0, rd).rotation.x = -0.3; g.userData.dish = rd;
+    hqFlag(g, en, -0.6, 4.8, -0.6, '#2f6fd6'); } },
+  { ad: 'Teknoloji üssü', fence: ['#d8dde2', '#3ec6c0'], flag: '#2f6fd6', f(g, en) {
+    mesh(rbox(3.9, 0.3, 3.9, 0.1), '#c9cfd4', 0, 0.15, 0, g); mesh(rbox(3.95, 0.05, 3.95, 0.02), '#3ec6c0', 0, 0.31, 0, g, glow('#3ec6c0'));
+    mesh(cyl(1.5, 1.7, 1.6, 8), '#e9edf0', 0, 1.1, 0, g); mesh(cyl(1.52, 1.52, 0.12, 8), '#3ec6c0', 0, 1.35, 0, g, glow(en ? '#ff5a4a' : '#3ec6c0'));
+    mesh(cyl(0.9, 1.1, 1.6, 8), '#f4f6f8', 0, 2.7, 0, g); mesh(cyl(0.92, 0.92, 0.1, 8), '#3ec6c0', 0, 3.1, 0, g, glow(en ? '#ff5a4a' : '#3ec6c0'));
+    mesh(new THREE.SphereGeometry(0.75, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), '#a8e8ff', 0, 3.5, 0, g, new THREE.MeshStandardMaterial({ color: '#a8e8ff', roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.8 }));
+    mesh(cyl(0.03, 0.05, 2.0, 6), '#cfd6dc', 0.9, 4.0, -0.9, g); mesh(sph(0.1, 8, 6), '#ff3a3a', 0.9, 5.05, -0.9, g, glow('#ff3a3a'));
+    mesh(cyl(0.03, 0.05, 1.3, 6), '#cfd6dc', -1.1, 2.6, 0.9, g); mesh(sph(0.08, 8, 6), '#ff3a3a', -1.1, 3.3, 0.9, g, glow('#ff3a3a'));
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; mesh(rbox(0.32, 0.36, 0.05, 0.02), '#7fe0ff', Math.sin(a) * 1.62, 0.95, Math.cos(a) * 1.62, g, glow('#7fe0ff')).rotation.y = a; }
+    hqDish(g, -0.9, 3.25, -0.6, 0.38); hqFlag(g, en, 1.5, 3.4, 1.5, '#2f6fd6'); } },
+  { ad: 'Elit karargâh', fence: ['#2c2c30', '#e2b23a'], flag: '#f2c230', f(g, en) {
+    mesh(rbox(3.95, 0.3, 3.95, 0.1), '#3a3a40', 0, 0.15, 0, g); mesh(rbox(3.5, 0.2, 3.5, 0.08), '#e2b23a', 0, 0.38, 0, g, metal('#e2b23a'));
+    mesh(rbox(2.9, 1.6, 2.6, 0.06), en ? '#4a2a2a' : '#2f3036', 0, 1.28, -0.1, g);
+    for (const x of [-1.2, -0.4, 0.4, 1.2]) mesh(cyl(0.14, 0.16, 1.6, 10), '#f1e6c8', x, 1.28, 1.3, g);
+    mesh(rbox(3.1, 0.22, 2.9, 0.05), '#e2b23a', 0, 2.17, -0.05, g, metal('#e2b23a'));
+    mesh(cyl(1.0, 1.1, 0.7, 12), '#2f3036', 0, 2.6, -0.2, g);
+    mesh(new THREE.SphereGeometry(0.95, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), '#e2b23a', 0, 2.95, -0.2, g, metal('#f2c230'));
+    mesh(cyl(0.03, 0.03, 0.6, 6), '#f2c230', 0, 4.1, -0.2, g, metal('#f2c230')); mesh(sph(0.13, 10, 8), '#f2c230', 0, 4.45, -0.2, g, metal('#f2c230'));
+    mesh(rbox(0.8, 1.0, 0.1, 0.04), '#1a1a1e', 0, 0.98, 1.24, g); mesh(rbox(1.4, 0.12, 0.6, 0.03), '#e2b23a', 0, 0.48, 1.6, g, metal('#e2b23a'));
+    for (const x of [-1.6, 1.6]) { mesh(rbox(0.5, 1.0, 0.5, 0.05), '#2f3036', x, 0.9, 1.6, g); mesh(sph(0.16, 10, 8), '#ffd66a', x, 1.55, 1.6, g, glow('#ffd66a')); }
+    hqFlag(g, en, 1.35, 4.8, -1.35, '#f2c230'); hqDish(g, -1.1, 2.45, -1.0, 0.34); } },
+];
+const hqTheme = () => HQ_TH[clamp(hqLv(), 1, 8) - 1];
 const NODECO = new Set(['duvar', 'tel', 'mayin', 'tuzak']);
 function lvDeco(g, b, enemy) {
-  if (NODECO.has(b.k) || b.lv < 3) return;
+  if (NODECO.has(b.k) || b.k === 'hq' || b.lv < 3) return;
   const sz = T[b.k].sz, e = sz / 2 - 0.22, col = enemy ? '#c8402f' : '#3f7fd0', gold = '#f2c230';
   const flag = (x, z) => { const h = 1.25 + Math.min(b.lv, 8) * 0.06; mesh(cyl(0.03, 0.03, h, 6), '#5a4632', x, h / 2, z, g);
     const f = mesh(new THREE.BoxGeometry(0.34, 0.2, 0.02), col, x + 0.17, h - 0.12, z, g); f.userData.flag = 1;
@@ -740,6 +807,7 @@ class Base {
   dispose() { this.island.remove(this.g); for (const d of this.lbl.values()) d.remove(); this.lbl.clear(); }
 }
 let home = new Base(S.b, homeIsland, false);
+buildHomeFence();
 
 // =====================================================================
 // SES (tarayıcıda sentez, dosya yok)
@@ -912,7 +980,7 @@ const EN = {
   'Kum Kalesi': 'Sand Fort', 'Sis Burnu': 'Fog Cape', 'Taş Geçit': 'Stone Pass', 'Kurt Ormanı': 'Wolf Forest', 'Çelik Koy': 'Steel Cove',
   'Demir Kartallar': 'Iron Eagles', 'Çelik Yumruk': 'Steel Fist', 'Mavi Dalga': 'Blue Wave', 'Kum Fırtınası': 'Sandstorm', 'Gece Bekçileri': 'Night Watch', 'Volkan Taburu': 'Volcano Battalion',
 };
-EN['Taşı'] = 'Move'; Object.assign(EN, { 'Savunma kayıtları': 'Defense log', 'Yağmaladı': 'Looted', 'Püskürtüldü': 'Repelled', 'İntikam': 'Revenge', 'az önce': 'just now' }); EN_RX.push([/^(\d+) dk önce$/, '$1 min ago'], [/^(\d+) sa önce$/, '$1 h ago'], [/^(\d+) gün önce$/, '$1 d ago']); EN['Müzik'] = 'Music'; Object.assign(EN, { 'Günlük görevler': 'Daily missions', 'Bugün 3 saldırı yap': 'Attack 3 times today', '2 saldırı kazan': 'Win 2 attacks', '1.000 kaynak topla': 'Collect 1,000 resources', '10 asker eğit': 'Train 10 troops', '3 bina kur': 'Build 3 buildings', '1 kez 3 yıldız al': 'Get a 3-star win', 'Al': 'Claim', 'petrol': 'oil' }); EN['Ana ekrana ekle'] = 'Add to home screen'; EN['Ekle'] = 'Add'; Object.assign(EN, { 'Tekrar hoş geldin!': 'Welcome back!', 'Bu sürede:': 'Meanwhile:', 'yoktun.': 'away.', 'Hepsini topla': 'Collect all', 'asker': 'troops', 'sa': 'h' }); Object.assign(EN, { 'Komutan adın': 'Your commander name', 'Üssünün adı': 'Your base name', 'Kayıt': 'Save', 'Dışa aktar': 'Export', 'İçe aktar': 'Import', 'Kopyala': 'Copy', 'Kaydı yükle': 'Load save', 'Kod geçersiz.': 'Invalid code.', 'Kodu buraya yapıştır': 'Paste the code here', 'Kod kopyalandı.': 'Code copied.', 'Kod kopyalandı. Yeni cihazda İçe aktar ile yapıştır.': 'Code copied. Paste it with Import on the new device.', 'Kayıt bu tarayıcıda kalıcı değil. Ayarlar > Kaydı dışa aktar ile yedek al.': 'Saves are not permanent in this browser. Back up with Settings > Export.', 'Üssüm': 'My base', 'Komutan': 'Commander' }); EN['60 FPS sınırı'] = '60 FPS limit'; EN['Hava desteği'] = 'Air strike'; EN['Bombalanacak yere dokun.'] = 'Tap where to bomb.'; EN['Can'] = 'HP'; EN['sn'] = 's'; EN['dk'] = 'min'; EN['Yolu kapatır.'] = 'Blocks the path.';
+EN['Taşı'] = 'Move'; Object.assign(EN, { 'Sahra kampı': 'Field camp', 'Ahşap baraka': 'Wooden barracks', 'Kum torbalı karakol': 'Sandbag outpost', 'Tuğla kışla': 'Brick barracks', 'Beton sığınak': 'Concrete bunker', 'Çelik kale': 'Steel fortress', 'Teknoloji üssü': 'Tech base', 'Elit karargâh': 'Elite headquarters', 'Yeni tema': 'New theme', 'Tema': 'Theme' }); EN_RX.push([/^Yeni tema: (.+)! \(Komuta merkezi (\d+)\)$/, (m, a, b) => 'New theme: ' + (EN[a] || a) + '! (Command center ' + b + ')']); Object.assign(EN, { 'Savunma kayıtları': 'Defense log', 'Yağmaladı': 'Looted', 'Püskürtüldü': 'Repelled', 'İntikam': 'Revenge', 'az önce': 'just now' }); EN_RX.push([/^(\d+) dk önce$/, '$1 min ago'], [/^(\d+) sa önce$/, '$1 h ago'], [/^(\d+) gün önce$/, '$1 d ago']); EN['Müzik'] = 'Music'; Object.assign(EN, { 'Günlük görevler': 'Daily missions', 'Bugün 3 saldırı yap': 'Attack 3 times today', '2 saldırı kazan': 'Win 2 attacks', '1.000 kaynak topla': 'Collect 1,000 resources', '10 asker eğit': 'Train 10 troops', '3 bina kur': 'Build 3 buildings', '1 kez 3 yıldız al': 'Get a 3-star win', 'Al': 'Claim', 'petrol': 'oil' }); EN['Ana ekrana ekle'] = 'Add to home screen'; EN['Ekle'] = 'Add'; Object.assign(EN, { 'Tekrar hoş geldin!': 'Welcome back!', 'Bu sürede:': 'Meanwhile:', 'yoktun.': 'away.', 'Hepsini topla': 'Collect all', 'asker': 'troops', 'sa': 'h' }); Object.assign(EN, { 'Komutan adın': 'Your commander name', 'Üssünün adı': 'Your base name', 'Kayıt': 'Save', 'Dışa aktar': 'Export', 'İçe aktar': 'Import', 'Kopyala': 'Copy', 'Kaydı yükle': 'Load save', 'Kod geçersiz.': 'Invalid code.', 'Kodu buraya yapıştır': 'Paste the code here', 'Kod kopyalandı.': 'Code copied.', 'Kod kopyalandı. Yeni cihazda İçe aktar ile yapıştır.': 'Code copied. Paste it with Import on the new device.', 'Kayıt bu tarayıcıda kalıcı değil. Ayarlar > Kaydı dışa aktar ile yedek al.': 'Saves are not permanent in this browser. Back up with Settings > Export.', 'Üssüm': 'My base', 'Komutan': 'Commander' }); EN['60 FPS sınırı'] = '60 FPS limit'; EN['Hava desteği'] = 'Air strike'; EN['Bombalanacak yere dokun.'] = 'Tap where to bomb.'; EN['Can'] = 'HP'; EN['sn'] = 's'; EN['dk'] = 'min'; EN['Yolu kapatır.'] = 'Blocks the path.';
 // dükkân açıklamaların ilk cümlesini kullanır: ilk cümleler de sözlükte olsun
 for (const [k, v] of Object.entries({ ...EN })) { const a = k.split(/(?<=\.) /), b = v.split(/(?<=\.) /); if (a.length > 1 && a.length === b.length && !EN[a[0]]) EN[a[0]] = b[0]; }
 let LANG = PREF.lang || ((navigator.language || 'tr').toLowerCase().startsWith('tr') ? 'tr' : 'en');
@@ -1252,10 +1320,25 @@ function upgrade() {
   if (!sec) { b.lv++; home.rebuild(b); sfx('build'); dust(b); save(); hud(); sheet(b); return; }
   b.up = { end: Date.now() + sec * 1000, total: sec }; home.rebuild(b); sfx('build'); dust(b); save(); hud(); sheet(b);
 }
+// yeni tema gösterimi: kamera binaya yaklaşır, konfeti, tema adı
+let camFly = null;
+function camZoomOnly() { const w = innerWidth, h = innerHeight, a = w / h, v = (a < 1 ? Math.max(15, 13 / a) : 12.5) / zoom; cam.left = -v * a; cam.right = v * a; cam.top = v; cam.bottom = -v; cam.updateProjectionMatrix(); }
+function themeShow(b) {
+  const g = home.objs.get(b.id); if (!g) return; const th = HQ_TH[clamp(b.lv, 1, 8) - 1];
+  camFly = { t: 0, a: camTarget.clone(), b: new THREE.Vector3(g.position.x, 1.5, g.position.z), z0: zoom, z1: Math.max(zoom, 2.0) };
+  confetti(); sfx('star'); setTimeout(() => sfx('star'), 260); buzz(60);
+  banner(`Yeni tema: ${th.ad}! (Komuta merkezi ${b.lv})`, 2.6);
+}
+function stepCamFly(dt) {
+  if (!camFly) return; const c = camFly; c.t += dt; const T1 = 0.9, HOLD = 2.2, T2 = 3.1;
+  const k = c.t < T1 ? 1 - Math.pow(1 - c.t / T1, 3) : c.t < HOLD ? 1 : c.t < T2 ? 1 - Math.pow((c.t - HOLD) / (T2 - HOLD), 2) * 1 : 0;
+  const back = c.t >= HOLD; camTarget.lerpVectors(back ? c.a : c.a, c.b, k); zoom = c.z0 + (c.z1 - c.z0) * k; placeCam(); camZoomOnly();
+  if (c.t >= T2) { camTarget.copy(c.a); zoom = c.z0; placeCam(); camZoomOnly(); camFly = null; }
+}
 function finishUp(b, quiet) {
   if (!b.up) return; const yeni = b.up.yeni; delete b.up; if (!yeni) b.lv++;
   home.rebuild(b); dust(b); if (!quiet) { sfx('star'); const g = home.objs.get(b.id); if (g) floatAt(g.position.x, (LH[b.k] || 2) + 0.6, g.position.z, yeni ? 'Bitti!' : `Seviye ${b.lv}!`); }
-  if (b.k === 'hq' && !yeni && !quiet) banner(`Komuta merkezi ${b.lv}. seviye!`);
+  if (b.k === 'hq' && !yeni) { buildHomeFence(); if (!quiet) themeShow(b); }
   if (b.k === 'duvar') home.relink(); if (sel === b) sheet(b); save(); hud();
 }
 function checkBuilds() { const now = Date.now(); for (const b of S.b) if (b.up && b.up.end <= now) finishUp(b, !!W); }
@@ -2060,6 +2143,7 @@ function loop(ts) {
 if (PREF.gfx !== 'oto') setTimeout(applyGfx, 0);
 let buildT = 0, uiAcc = 0;
 function tick(dt, noRender) {
+  stepCamFly(dt);
   simT += dt; const t = simT;
   acc += dt; saveAcc += dt;
   if (tipT > 0) { tipT -= dt; if (tipT <= 0) $('tip').style.opacity = 0; }
