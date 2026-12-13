@@ -432,6 +432,16 @@ function bake(grp, cast) {
     gg.applyMatrix4(inv.clone().multiply(m.matrixWorld)); by.get(k).gs.push(gg); grp.remove(m); }
   for (const { mat, gs } of by.values()) { const mg = mergeGeometries(gs); if (!mg) continue; const o = new THREE.Mesh(mg, mat); o.castShadow = !!cast; o.receiveShadow = true; grp.add(o); }
 }
+// bina başına birleştirme: hareketsiz parçalar malzemeye göre tek çizime iner (telefonda akıcılık)
+function bakeBuilding(g) {
+  const keep = new Set(Object.values(g.userData).filter(v => v && v.isObject3D));
+  for (const m of [...g.children]) if (m.isMesh && !m.visible) g.remove(m);
+  const by = new Map(); for (const m of g.children) { if (!m.isMesh || keep.has(m) || m.userData.flag || m.material.transparent) continue; const k = m.material.uuid; if (!by.has(k)) by.set(k, []); by.get(k).push(m); }
+  g.updateMatrixWorld(true); const inv = g.matrixWorld.clone().invert();
+  for (const ms of by.values()) { if (ms.length < 2) continue; const gs = [];
+    for (const m of ms) { const gg = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); for (const a of Object.keys(gg.attributes)) if (!['position', 'normal'].includes(a)) gg.deleteAttribute(a); gg.applyMatrix4(inv.clone().multiply(m.matrixWorld)); gs.push(gg); }
+    const mg = mergeGeometries(gs); if (!mg) continue; for (const m of ms) g.remove(m); const o = new THREE.Mesh(mg, ms[0].material); mg.computeBoundingSphere(); o.castShadow = mg.boundingSphere.radius >= 0.35 && ms[0].material.isMeshStandardMaterial; o.receiveShadow = true; g.add(o); }
+}
 function fence(parent, A, th) {
   const f = new THREE.Group(); parent.add(f); const [PC, RC] = th ? th.fence : ['#8b5a2b', '#a06a35'], tall = th && HQ_TH.indexOf(th) >= 3 ? 1.25 : 0.9;
   const x0 = A[0] - GW / 2 - 0.4, x1 = A[2] - GW / 2 + 0.4, z0 = A[1] - GD / 2 - 0.4, z1 = A[3] - GD / 2 + 0.4;
@@ -786,8 +796,9 @@ function eraMat(era, hex) {
   if (_h.s < 0.66 && _h.s > 0.2) { if (_h.h >= 0.04 && _h.h < 0.12 && _h.l < 0.45) { cls = 0; ref = 0.33; } else if (_h.h >= 0.07 && _h.h < 0.16 && _h.l >= 0.45) { cls = 1; ref = 0.6; } else if (_h.h >= 0.16 && _h.h < 0.32) { cls = 2; ref = 0.35; } }
   const tgt = cls >= 0 && ERA[era - 1] && ERA[era - 1][cls];
   if (!tgt) return (mats[key] = null);
-  _c.set(tgt).getHSL(_t, THREE.SRGBColorSpace); const m = new THREE.MeshStandardMaterial({ roughness: era >= 6 ? 0.5 : 0.75, metalness: era === 6 ? 0.25 : 0 });
-  m.color.setHSL(_t.h, _t.s, clamp(_t.l + (_h.l - ref) * 0.6, 0.06, 0.95), THREE.SRGBColorSpace); return (mats[key] = m);
+  _c.set(tgt).getHSL(_t, THREE.SRGBColorSpace); const L = Math.round(clamp(_t.l + (_h.l - ref) * 0.6, 0.06, 0.95) / 0.07) * 0.07; // tonlar paylaşılır → daha az çizim
+  const qk = 'q' + era + tgt + L.toFixed(2); if (!mats[qk]) { const m = new THREE.MeshStandardMaterial({ roughness: era >= 6 ? 0.5 : 0.75, metalness: era === 6 ? 0.25 : 0 }); m.color.setHSL(_t.h, _t.s, L, THREE.SRGBColorSpace); mats[qk] = m; }
+  return (mats[key] = mats[qk]);
 }
 function eraSkin(g, era) {
   if (era < 2) { g.traverse(o => { if (o.isMesh && o.userData.c0) o.material = mat(o.userData.c0); }); return; }
@@ -930,7 +941,7 @@ function lvDeco(g, b, enemy) {
 class Base {
   constructor(bs, island, enemy, noLbl) { this.era = baseEra(bs); if (island.userData.fence) { eraSkin(island.userData.fence, this.era); if (island.userData.ground) island.remove(island.userData.ground); island.userData.ground = eraGround(island, [0, 0, GW, GD], this.era); } this.noLbl = noLbl; this.bs = bs; this.island = island; this.enemy = enemy; this.g = new THREE.Group(); island.add(this.g); this.objs = new Map(); this.lbl = new Map(); this.links = new THREE.Group(); this.g.add(this.links); bs.forEach(b => this.spawn(b, false)); this.relink(); }
   spawn(b, pop = true) {
-    const g = new THREE.Group(); B[b.k](g, b, this.enemy); if (b.k !== 'hq') { if (ERA_ADD[b.k]) ERA_ADD[b.k](g, this.era); if (ERA_SMALL[b.k]) ERA_SMALL[b.k](g, this.era); eraSkin(g, this.era); eraTrim(g, b, this.era); } lvDeco(g, b, this.enemy); g.userData.id = b.id; this.g.add(g); this.objs.set(b.id, g);
+    const g = new THREE.Group(); B[b.k](g, b, this.enemy); if (b.k !== 'hq') { if (ERA_ADD[b.k]) ERA_ADD[b.k](g, this.era); if (ERA_SMALL[b.k]) ERA_SMALL[b.k](g, this.era); eraSkin(g, this.era); eraTrim(g, b, this.era); } lvDeco(g, b, this.enemy); bakeBuilding(g); g.userData.id = b.id; this.g.add(g); this.objs.set(b.id, g);
     if (b.up && !this.enemy && !this.noLbl) scaffold(g, T[b.k].sz, LH[b.k] || 1.5, b.up.yeni);
     const [x, z] = cellCenter(b.x, b.z, T[b.k].sz); g.position.set(x, 0, z);
     g.userData.pop = pop ? 0 : 1;
