@@ -591,13 +591,13 @@ const B = {
     g.userData.gun = gun; g.userData.muzzle = new THREE.Vector3(0, 1.6, 0.8);
   },
   mayin(g, b, en) {
-    mesh(cyl(0.32, 0.36, 0.1, 16), '#4b4b3a', 0, 0.06, 0, g, metal('#4d4d3d'));
-    mesh(cyl(0.08, 0.08, 0.08, 10), '#d63a3a', 0, 0.14, 0, g);
+    mesh(cyl(0.32, 0.36, 0.1, 16), '#4b4b3a', 0, 0.06, 0, g, metal('#4d4d3d')).userData.mine = 1;
+    mesh(cyl(0.08, 0.08, 0.08, 10), '#d63a3a', 0, 0.14, 0, g).userData.mine = 1;
     if (en) g.visible = false;
   },
   tuzak(g, b, en) {
-    mesh(cyl(0.4, 0.44, 0.12, 6), '#3d4a2a', 0, 0.07, 0, g, metal('#3d4a2a'));
-    for (let i = 0; i < 3; i++) mesh(rbox(0.5, 0.06, 0.06, 0.02), '#f2b632', 0, 0.15, -0.15 + i * 0.15, g);
+    mesh(cyl(0.4, 0.44, 0.12, 6), '#3d4a2a', 0, 0.07, 0, g, metal('#3d4a2a')).userData.trap = 1;
+    for (let i = 0; i < 3; i++) mesh(rbox(0.5, 0.06, 0.06, 0.02), '#f2b632', 0, 0.15, -0.15 + i * 0.15, g).userData.trap = 1;
     if (en) g.visible = false;
   },
   duvar(g, b) {
@@ -626,8 +626,8 @@ const B = {
     g.userData.gun = gun; g.userData.muzzle = new THREE.Vector3(0, 1.5, 0.8);
   },
   tel(g, b) {
-    for (const x of [-0.42, 0.42]) mesh(rbox(0.08, 0.6, 0.08, 0.02), '#7a5a3a', x, 0.3, 0, g);
-    for (let i = 0; i < 3; i++) { const c = mesh(gc.coil ||= new THREE.TorusGeometry(0.2, 0.02, 4, 10), '#8d939a', -0.3 + i * 0.3, 0.24, 0, g, metal('#9aa0a6')); c.rotation.y = Math.PI / 2; }
+    for (const x of [-0.42, 0.42]) mesh(rbox(0.08, 0.6, 0.08, 0.02), '#7a5a3a', x, 0.3, 0, g).userData.post = 1;
+    for (let i = 0; i < 3; i++) { const c = mesh(gc.coil ||= new THREE.TorusGeometry(0.2, 0.02, 4, 10), '#8d939a', -0.3 + i * 0.3, 0.24, 0, g, metal('#9aa0a6')); c.rotation.y = Math.PI / 2; c.userData.coil = 1; }
     mesh(rbox(0.9, 0.02, 0.02, 0.01), '#8d939a', 0, 0.45, 0, g, metal('#9aa0a6'));
   },
   kamp(g, b) {
@@ -832,6 +832,17 @@ function eraRing(g, era) { // kum torbası siper → tuğla / beton / çelik / �
   if (era === 6) for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; mesh(cyl(0.05, 0.05, 0.04, 6), '#cfd6dc', Math.cos(a) * (r + 0.25), h * 0.5, Math.sin(a) * (r + 0.25), g).rotation.z = Math.PI / 2; }
   if (era >= 7) { mesh(cyl(0.02, 0.03, 0.9, 6), '#cfd6dc', -(r + 0.1), h + 0.45, -(r * 0.3), g); mesh(sph(0.06, 8, 6), era === 7 ? '#ff3a3a' : '#f2c230', -(r + 0.1), h + 0.92, -(r * 0.3), g, era === 7 ? glow('#ff3a3a') : metal('#f2c230')); }
 }
+const ERA_SMALL = {
+  tel(g, era) { if (era < 5) return; hideIf(g, 'post'); const pc = eraWall(era);
+    for (const x of [-0.42, 0.42]) { mesh(rbox(0.12, era >= 6 ? 0.85 : 0.65, 0.12, 0.02), pc, x, era >= 6 ? 0.42 : 0.32, 0, g, era === 6 ? metal(pc) : null); if (era >= 7) mesh(sph(0.06, 8, 6), '#x', x, era >= 6 ? 0.9 : 0.7, 0, g, eraAcc(era)); }
+    if (era === 6) mesh(rbox(0.78, 0.55, 0.02, 0.005), '#9aa6b2', 0, 0.42, 0, g, new THREE.MeshStandardMaterial({ color: '#9aa6b2', metalness: 0.5, roughness: 0.4, transparent: true, opacity: 0.45 }));
+    if (era >= 7) { hideIf(g, 'coil'); for (const y of [0.25, 0.45, 0.65]) mesh(rbox(0.74, 0.025, 0.025, 0.005), '#x', 0, y, 0, g, era === 7 ? glow('#ff4a3a') : glow('#ffd66a')); } },
+  mayin(g, era) { if (era < 5) return; hideIf(g, 'mine'); mesh(rbox(0.55, 0.08, 0.55, 0.03), era >= 7 ? '#e9edf0' : '#4d4d3d', 0, 0.05, 0, g, era < 7 ? metal('#4d4d3d') : null);
+    mesh(cyl(0.1, 0.1, 0.05, 10), '#x', 0, 0.11, 0, g, era >= 7 ? eraAcc(era) : glow('#ff3a3a')); },
+  tuzak(g, era) { if (era < 4) return; hideIf(g, 'trap');
+    if (era < 6) for (const [x, z] of [[-0.22, -0.22], [0.22, -0.22], [0, 0.2]]) mesh(new THREE.ConeGeometry(0.2, 0.42, 4), era === 4 ? '#b35a40' : '#6c706c', x, 0.21, z, g).rotation.y = Math.PI / 4;
+    else { const c = era >= 8 ? '#e2b23a' : era === 7 ? '#eef1f3' : '#5f6d7a'; for (let i = 0; i < 3; i++) { const bm = mesh(rbox(0.7, 0.08, 0.08, 0.02), c, 0, 0.26, 0, g, era !== 7 ? metal(c) : null); bm.rotation.set(i === 2 ? Math.PI / 2 : 0.8, i * Math.PI / 2 + 0.4, i === 2 ? 0 : 0.6); } if (era === 7) mesh(cyl(0.3, 0.3, 0.02, 14), '#x', 0, 0.02, 0, g, glow('#3ec6c0')); } },
+};
 const ERA_ADD = {
   kisla(g, era) { houseRoof(g, era); }, isci(g, era) { houseRoof(g, era); }, garaj(g, era) { houseRoof(g, era); if (era >= 5) mesh(rbox(1.75, 0.08, 0.6, 0.02), era >= 7 ? '#f4f6f8' : eraRoof(era), 0, 1.4, 0.85, g).rotation.x = 0.2; },
   mg(g, era) { eraRing(g, era); }, havan(g, era) { eraRing(g, era); }, ucak(g, era) { eraRing(g, era); if (era >= 6) { const d = mesh(rbox(0.9, 0.45, 0.05, 0.02), '#e9eef2', -0.75, 1.2, -0.6, g); d.rotation.set(-0.3, 0.6, 0); mesh(cyl(0.04, 0.04, 1.0, 6), '#cfd6dc', -0.75, 0.6, -0.6, g); } },
@@ -919,7 +930,7 @@ function lvDeco(g, b, enemy) {
 class Base {
   constructor(bs, island, enemy, noLbl) { this.era = baseEra(bs); if (island.userData.fence) { eraSkin(island.userData.fence, this.era); if (island.userData.ground) island.remove(island.userData.ground); island.userData.ground = eraGround(island, [0, 0, GW, GD], this.era); } this.noLbl = noLbl; this.bs = bs; this.island = island; this.enemy = enemy; this.g = new THREE.Group(); island.add(this.g); this.objs = new Map(); this.lbl = new Map(); this.links = new THREE.Group(); this.g.add(this.links); bs.forEach(b => this.spawn(b, false)); this.relink(); }
   spawn(b, pop = true) {
-    const g = new THREE.Group(); B[b.k](g, b, this.enemy); if (b.k !== 'hq') { if (ERA_ADD[b.k]) ERA_ADD[b.k](g, this.era); eraSkin(g, this.era); eraTrim(g, b, this.era); } lvDeco(g, b, this.enemy); g.userData.id = b.id; this.g.add(g); this.objs.set(b.id, g);
+    const g = new THREE.Group(); B[b.k](g, b, this.enemy); if (b.k !== 'hq') { if (ERA_ADD[b.k]) ERA_ADD[b.k](g, this.era); if (ERA_SMALL[b.k]) ERA_SMALL[b.k](g, this.era); eraSkin(g, this.era); eraTrim(g, b, this.era); } lvDeco(g, b, this.enemy); g.userData.id = b.id; this.g.add(g); this.objs.set(b.id, g);
     if (b.up && !this.enemy && !this.noLbl) scaffold(g, T[b.k].sz, LH[b.k] || 1.5, b.up.yeni);
     const [x, z] = cellCenter(b.x, b.z, T[b.k].sz); g.position.set(x, 0, z);
     g.userData.pop = pop ? 0 : 1;
@@ -927,7 +938,7 @@ class Base {
     return g;
   }
   rebuild(b) { const old = this.objs.get(b.id); this.g.remove(old); this.objs.delete(b.id); const d = this.lbl.get(b.id); if (d) { d.remove(); this.lbl.delete(b.id); } const g = this.spawn(b); g.userData.pop = 0.35; if (b.k === 'duvar') this.relink(); }
-  reskin() { this.era = baseEra(this.bs); for (const b of this.bs) if (this.objs.has(b.id) && b.k !== 'hq') { const old = this.objs.get(b.id); this.g.remove(old); this.objs.delete(b.id); const d = this.lbl.get(b.id); if (d) { d.remove(); this.lbl.delete(b.id); } this.spawn(b, false); } this.relink(); }
+  reskin() { this.era = baseEra(this.bs); for (const b of this.bs) if (b.k !== 'hq' && !b.dead) { const old = this.objs.get(b.id); if (old) this.g.remove(old); this.objs.delete(b.id); const d = this.lbl.get(b.id); if (d) { d.remove(); this.lbl.delete(b.id); } this.spawn(b, false); } this.relink(); }
   move(b) { const g = this.objs.get(b.id), [x, z] = cellCenter(b.x, b.z, T[b.k].sz); g.position.set(x, 0, z); }
   remove(b) { const g = this.objs.get(b.id); if (g) this.g.remove(g); this.objs.delete(b.id); const d = this.lbl.get(b.id); if (d) d.remove(); this.lbl.delete(b.id); }
   relink() {
@@ -1976,7 +1987,7 @@ function openLeague() {
   h += '<div class="list" style="max-height:none;flex-direction:row;flex-wrap:wrap;gap:5px">' + LEAGUES.map((l, i) => `<span style="background:${i === li ? l[2] : '#efe7d2'};color:${i === li ? '#fff' : '#555'};border-radius:9px;padding:3px 8px;font:800 11px Nunito">${l[0]} ${l[1]}</span>`).join('') + '</div>';
   if (S.dlog && S.dlog.length) {
     const ago = t => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? 'az önce' : m < 60 ? m + ' dk önce' : m < 1440 ? Math.floor(m / 60) + ' sa önce' : Math.floor(m / 1440) + ' gün önce'; };
-    h += '<h4 style="margin:12px 0 6px;font:16px \'Lilita One\'">Savunma kayıtları</h4><div class="list" style="max-height:190px">' + S.dlog.map((d, i) => `<div class="li"><div class="badge" style="background:${d.st ? '#c8483a' : '#4a9a3a'}">${d.st ? '★'.repeat(d.st) : '🛡️'}</div><div class="grow"><b>${esc(d.n)}</b>${d.st ? 'Yağmaladı' : 'Püskürtüldü'} · %${d.p} · ${ago(d.t)}${d.st ? ` · ${ICON('g')}-${fmt(d.g)} ${ICON('f')}-${fmt(d.f)}` : ''}</div><span class="ic t s"></span>${d.tr >= 0 ? '+' : ''}${d.tr}${i === 0 && S.rev && S.rev.name === d.n && Date.now() - S.rev.t < 864e5 ? ' <button class="go" id="lgRev">İntikam</button>' : ''}</div>`).join('') + '</div>';
+    h += '<h4 style="margin:12px 0 6px;font:16px \'Lilita One\'">Savunma kayıtları</h4><div class="list" style="max-height:190px">' + S.dlog.map((d, i) => `<div class="li"><div class="badge" style="background:${d.st ? '#c8483a' : '#4a9a3a'}">${d.st ? '★'.repeat(d.st) : '🛡️'}</div><div class="grow"><b>${esc(d.n)}</b>${d.st ? 'Yağmaladı' : 'Püskürtüldü'} · %${d.p} · ${ago(d.t)}${d.st ? ` · ${ICON('g')}-${fmt(d.g)} ${ICON('f')}-${fmt(d.f)}` : ''}</div>${d.tr ? `<span class="ic t s"></span>${d.tr > 0 ? '+' : ''}${d.tr}` : ''}${i === 0 && S.rev && S.rev.name === d.n && Date.now() - S.rev.t < 864e5 ? ' <button class="go" id="lgRev">İntikam</button>' : ''}</div>`).join('') + '</div>';
   }
   info('Kupa ligi', h);
   if ($('lgRev')) $('lgRev').onclick = () => { sfx('click'); $('info').classList.remove('on'); $('atkBtn').click(); };
