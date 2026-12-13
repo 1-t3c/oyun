@@ -505,7 +505,7 @@ grid.scale.z = GD / GW; grid.position.y = 0.02; grid.material.transparent = true
 // =====================================================================
 // BİNA MODELLERİ  (g: grup, b: bina, enemy: düşman mı)
 // =====================================================================
-const sandbagRing = (g, r, n, y = 0.14, c1 = '#c8ab70', c2 = '#bfa36c') => { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; mesh(rbox(0.55, 0.28, 0.38, 0.13), i % 2 ? c1 : c2, Math.cos(a) * r, y, Math.sin(a) * r, g).rotation.y = -a + Math.PI / 2; } };
+const sandbagRing = (g, r, n, y = 0.14, c1 = '#c8ab70', c2 = '#bfa36c') => { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; const m = mesh(rbox(0.55, 0.28, 0.38, 0.13), i % 2 ? c1 : c2, Math.cos(a) * r, y, Math.sin(a) * r, g); m.rotation.y = -a + Math.PI / 2; m.userData.ring = r; } };
 const B = {
   hq(g, b, en) { HQ_TH[clamp(b.lv, 1, 8) - 1].f(g, en); },
   maden(g, b) {
@@ -567,11 +567,11 @@ const B = {
   },
   kule(g, b) {
     sandbagRing(g, 0.7, 6);
-    for (const [x, z] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) mesh(rbox(0.14, 2.2, 0.14, 0.04), '#7a4b25', x, 1.25, z, g);
-    mesh(rbox(0.12, 0.12, 1.2, 0.03), '#8b5a2b', -0.5, 1.1, 0, g).rotation.x = 0.9;
+    for (const [x, z] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) mesh(rbox(0.14, 2.2, 0.14, 0.04), '#7a4b25', x, 1.25, z, g).userData.leg = 1;
+    const lad = mesh(rbox(0.12, 0.12, 1.2, 0.03), '#8b5a2b', -0.5, 1.1, 0, g); lad.rotation.x = 0.9; lad.userData.leg = 1;
     mesh(rbox(1.5, 0.15, 1.5, 0.05), '#8b5a2b', 0, 2.35, 0, g);
     for (const [x, z, w, d] of [[0, 0.7, 1.5, 0.08], [0, -0.7, 1.5, 0.08], [0.7, 0, 0.08, 1.5], [-0.7, 0, 0.08, 1.5]]) mesh(rbox(w, 0.45, d, 0.03), '#a06a35', x, 2.65, z, g);
-    const roof = mesh(new THREE.ConeGeometry(1.25, 0.7, 4), b.lv >= 3 ? '#4a4f55' : '#5a7a33', 0, 3.6, 0, g); roof.rotation.y = Math.PI / 4;
+    const roof = mesh(new THREE.ConeGeometry(1.25, 0.7, 4), b.lv >= 3 ? '#4a4f55' : '#5a7a33', 0, 3.6, 0, g); roof.rotation.y = Math.PI / 4; roof.userData.troof = 1;
     for (const [x, z] of [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]]) mesh(rbox(0.08, 0.8, 0.08, 0.02), '#7a4b25', x, 3.0, z, g);
     const gun = new THREE.Group(); gun.position.set(0, 2.8, 0); g.add(gun);
     mesh(sph(0.16), '#3f5a1f', 0, 0.1, -0.1, gun); mesh(sph(0.12), '#f1c27d', 0, 0.28, -0.1, gun);
@@ -608,7 +608,7 @@ const B = {
   isci(g, b) {
     mesh(rbox(1.9, 0.12, 1.9, 0.05), '#b39a6a', 0, 0.06, 0, g);
     mesh(rbox(1.3, 0.9, 1.1, 0.08), '#c9a86a', 0, 0.55, -0.15, g);
-    const roof = mesh(new THREE.CylinderGeometry(0.02, 1.0, 0.6, 4, 1), '#b5562f', 0, 1.3, -0.15, g); roof.rotation.y = Math.PI / 4; roof.scale.z = 0.85;
+    const roof = mesh(new THREE.CylinderGeometry(0.02, 1.0, 0.6, 4, 1), '#b5562f', 0, 1.3, -0.15, g); roof.rotation.y = Math.PI / 4; roof.scale.z = 0.85; roof.userData.roof = 1; g.userData.house = [1.3, 1.1, 1.0, -0.15];
     mesh(rbox(0.36, 0.55, 0.05, 0.03), '#6b4a2b', 0, 0.38, 0.43, g);
     mesh(rbox(0.5, 0.1, 0.1, 0.03), '#ffcc33', 0.62, 0.2, 0.62, g); mesh(rbox(0.08, 0.08, 0.5, 0.02), '#8b5a2b', 0.62, 0.12, 0.5, g);
     mesh(cyl(0.18, 0.2, 0.3, 10), '#7a7a72', -0.65, 0.18, 0.6, g);
@@ -632,7 +632,7 @@ const B = {
   },
   kamp(g, b) {
     mesh(rbox(3.8, 0.1, 3.8, 0.05), '#b39a6a', 0, 0.05, 0, g);
-    for (const [x, z, r] of [[-1.1, -1, 0.3], [1.1, -1, -0.3], [-1.1, 1.0, 2.8]]) { const t = mesh(new THREE.CylinderGeometry(0.02, 0.9, 1.1, 4, 1), '#6d7f45', x, 0.6, z, g); t.rotation.y = Math.PI / 4 + r; t.scale.z = 1.3; }
+    for (const [x, z, r] of [[-1.1, -1, 0.3], [1.1, -1, -0.3], [-1.1, 1.0, 2.8]]) { const t = mesh(new THREE.CylinderGeometry(0.02, 0.9, 1.1, 4, 1), '#6d7f45', x, 0.6, z, g); t.rotation.y = Math.PI / 4 + r; t.scale.z = 1.3; t.userData.tent = [x, z, r]; }
     for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; mesh(rbox(0.22, 0.12, 0.14, 0.04), '#8a8a80', 0.9 + Math.cos(a) * 0.38, 0.08, 0.9 + Math.sin(a) * 0.38, g).rotation.y = -a; }
     for (let i = 0; i < 3; i++) mesh(rbox(0.5, 0.08, 0.08, 0.03), '#6b4a2b', 0.9, 0.12, 0.9, g).rotation.y = i * 1.05;
     const fl = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.55, 8), new THREE.MeshBasicMaterial({ color: '#ffb02e' })); fl.position.set(0.9, 0.42, 0.9); g.add(fl); g.userData.fire = fl;
@@ -642,14 +642,14 @@ const B = {
   garaj(g, b) {
     mesh(rbox(2.9, 0.15, 2.9, 0.06), '#8a8a80', 0, 0.08, 0, g);
     mesh(rbox(2.6, 1.6, 1.9, 0.14), '#9aa38a', 0, 0.95, -0.4, g);
-    mesh(rbox(2.8, 0.2, 2.1, 0.08), '#6e7660', 0, 1.85, -0.4, g);
+    mesh(rbox(2.8, 0.2, 2.1, 0.08), '#6e7660', 0, 1.85, -0.4, g).userData.roof = 1; g.userData.house = [2.6, 1.9, 1.75, -0.4];
     mesh(rbox(1.7, 1.15, 0.1, 0.05), '#3c4234', 0, 0.72, 0.56, g);
     const j = jeep(); j.position.set(0.1, 0.15, 1.0); j.scale.setScalar(0.8); g.add(j);
   },
   kisla(g, b, en) {
     mesh(rbox(2.9, 0.15, 2.8, 0.06), '#a7865a', 0, 0.08, 0, g);
     mesh(rbox(2.6, 1.3, 1.9, 0.12), '#c8b58a', 0, 0.8, -0.2, g);
-    const roof = mesh(new THREE.CylinderGeometry(1.15, 1.15, 2.8, 3, 1), en ? '#7a3b2e' : '#5a7a33', 0, 1.72, -0.2, g); roof.rotation.z = Math.PI / 2; roof.scale.set(1, 1, 0.9);
+    const roof = mesh(new THREE.CylinderGeometry(1.15, 1.15, 2.8, 3, 1), en ? '#7a3b2e' : '#5a7a33', 0, 1.72, -0.2, g); roof.rotation.z = Math.PI / 2; roof.scale.set(1, 1, 0.9); roof.userData.roof = 1; g.userData.house = [2.6, 1.9, 1.45, -0.2];
     mesh(rbox(0.6, 0.9, 0.1, 0.05), '#6b4a2b', 0, 0.6, 0.77, g);
     for (const x of [-0.85, 0.85]) mesh(rbox(0.45, 0.38, 0.08, 0.04), '#9fd3ff', x, 0.95, 0.77, g);
     mesh(cyl(0.03, 0.03, 0.9, 6), '#888', -1.2, 0.6, 1.1, g);
@@ -809,7 +809,39 @@ function headframe(g, x, z, h, era) { const [c, acc] = eraFrame(era), m = era >=
   mesh(cyl(0.02, 0.02, h, 4), '#2b2b2b', x + 0.3, h / 2 + 0.05, z, g); }
 const wallCols = era => [null, ['#b5b2aa', '#9a978f'], ['#b5b2aa', '#9a978f'], ['#c9b78a', '#a8956a'], ['#a8553e', '#d9cbb4'], ['#a9ada8', '#7d807c'], ['#8597a8', '#5f6d7a'], ['#eef1f3', '#3ec6c0'], ['#2f3036', '#e2b23a']][era];
 const wallMat = (era, i) => { const c = wallCols(era)[i]; return i && era >= 7 ? (era === 7 ? glow(c) : metal(c)) : mat(c); };
+// ---- ortak şekil seti: çatı, siper, kule gövdesi, çadır her çağda başka biçim ----
+const eraWall = era => ['#c8b58a', '#b98a55', '#d9c48e', '#b35a40', '#a9ada8', '#9fb0bf', '#eef1f3', '#2f3036'][era - 1];
+const eraRoof = era => ['#5a7a33', '#7a5230', '#8f8a4a', '#5a5550', '#7d807c', '#5f6d7a', '#3ec6c0', '#e2b23a'][era - 1];
+const eraAcc = era => era === 7 ? glow('#3ec6c0') : era === 8 ? metal('#e2b23a') : null;
+function hideIf(g, key) { for (const c of g.children) if (c.userData[key]) c.visible = false; }
+function houseRoof(g, era) {
+  const H = g.userData.house; if (!H || era < 3) return; const [w, d, y, z] = H; hideIf(g, 'roof'); const R = eraRoof(era), W = eraWall(era);
+  if (era === 3) { mesh(rbox(w + 0.1, 0.12, d + 0.1, 0.03), '#a08455', 0, y + 0.06, z, g); bags(g, -w / 2, z + d / 2, w / 2, z + d / 2, 1, '#d9c48e'); bags(g, -w / 2, z - d / 2, w / 2, z - d / 2, 1, '#d9c48e'); mesh(rbox(w * 0.5, 0.06, d * 0.6, 0.02), '#8f8a4a', -w * 0.15, y + 0.28, z, g).rotation.z = 0.12; }
+  else if (era === 4) { const r = mesh(new THREE.CylinderGeometry(d * 0.62, d * 0.62, w + 0.2, 3, 1), R, 0, y + d * 0.3, z, g); r.rotation.z = Math.PI / 2; r.scale.set(1, 1, 0.85); mesh(rbox(0.28, 0.7, 0.28, 0.03), '#8e4532', w * 0.3, y + 0.55, z - d * 0.2, g); }
+  else if (era === 5) { mesh(rbox(w + 0.12, 0.18, d + 0.12, 0.04), R, 0, y + 0.09, z, g); for (const [x, zz] of [[-w * 0.25, -d * 0.15], [w * 0.2, d * 0.1]]) { mesh(rbox(0.45, 0.3, 0.38, 0.04), '#b9bdb9', x, y + 0.33, z + zz, g); mesh(cyl(0.13, 0.13, 0.04, 12), '#555', x, y + 0.5, z + zz, g); } }
+  else if (era === 6) { const r = mesh(new THREE.CylinderGeometry(d * 0.55, d * 0.55, w + 0.1, 14, 1, false, 0, Math.PI), R, 0, y, z, g, metal(R)); r.rotation.z = Math.PI / 2; r.rotation.y = 0; r.scale.set(1, 1, 0.75); for (let i = -1; i <= 1; i++) { const rr = mesh(new THREE.TorusGeometry(d * 0.42, 0.025, 4, 14, Math.PI), '#46566a', w * 0.33 * i, y, z, g); rr.rotation.y = Math.PI / 2; } }
+  else if (era === 7) { mesh(rbox(w + 0.1, 0.14, d + 0.1, 0.05), '#f4f6f8', 0, y + 0.07, z, g); mesh(rbox(w + 0.12, 0.04, d + 0.12, 0.01), '#x', 0, y + 0.02, z, g, eraAcc(era)); for (let i = 0; i < 3; i++) { const p = mesh(rbox(w * 0.26, 0.04, d * 0.6, 0.01), '#1f3b5a', -w * 0.32 + i * w * 0.32, y + 0.26, z, g, metal('#1f3b5a')); p.rotation.x = -0.35; } mesh(cyl(0.02, 0.03, 0.8, 6), '#cfd6dc', w * 0.42, y + 0.5, z - d * 0.38, g); mesh(sph(0.06, 8, 6), '#ff3a3a', w * 0.42, y + 0.92, z - d * 0.38, g, glow('#ff3a3a')); }
+  else { mesh(rbox(w + 0.14, 0.12, d + 0.14, 0.03), '#e2b23a', 0, y + 0.06, z, g, metal('#e2b23a')); const m = mesh(new THREE.CylinderGeometry(Math.min(w, d) * 0.3, Math.min(w, d) * 0.55, 0.5, 4, 1), '#2f3036', 0, y + 0.37, z, g); m.rotation.y = Math.PI / 4; m.scale.set(w / Math.min(w, d), 1, d / Math.min(w, d)); mesh(new THREE.SphereGeometry(Math.min(w, d) * 0.22, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), '#f2c230', 0, y + 0.62, z, g, metal('#f2c230')); }
+}
+function eraRing(g, era) { // kum torbası siper → tuğla / beton / çelik / ışıklı / altın siper
+  if (era < 4) return; const rs = g.children.filter(c => c.userData.ring); if (!rs.length) return; const r = rs[0].userData.ring, h = era >= 5 ? 0.62 : 0.55;
+  for (const c of rs) c.visible = false;
+  const seg = era === 5 ? 8 : era === 4 ? 16 : 20, wall = mesh(new THREE.CylinderGeometry(r + 0.18, r + 0.24, h, seg, 1, true), eraWall(era), 0, h / 2, 0, g, era === 6 ? metal(eraWall(era)) : null); wall.material = wall.material.clone(); wall.material.side = THREE.DoubleSide;
+  mesh(new THREE.TorusGeometry(r + 0.2, 0.08, 4, seg), era === 4 ? '#d9cbb4' : eraRoof(era), 0, h, 0, g, eraAcc(era)).rotation.x = Math.PI / 2;
+  if (era === 5) for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 8; const sl = mesh(rbox(0.3, 0.07, 0.05, 0.01), '#1f2326', Math.cos(a) * (r + 0.25), h * 0.65, Math.sin(a) * (r + 0.25), g); sl.rotation.y = -a + Math.PI / 2; }
+  if (era === 6) for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; mesh(cyl(0.05, 0.05, 0.04, 6), '#cfd6dc', Math.cos(a) * (r + 0.25), h * 0.5, Math.sin(a) * (r + 0.25), g).rotation.z = Math.PI / 2; }
+  if (era >= 7) { mesh(cyl(0.02, 0.03, 0.9, 6), '#cfd6dc', -(r + 0.1), h + 0.45, -(r * 0.3), g); mesh(sph(0.06, 8, 6), era === 7 ? '#ff3a3a' : '#f2c230', -(r + 0.1), h + 0.92, -(r * 0.3), g, era === 7 ? glow('#ff3a3a') : metal('#f2c230')); }
+}
 const ERA_ADD = {
+  kisla(g, era) { houseRoof(g, era); }, isci(g, era) { houseRoof(g, era); }, garaj(g, era) { houseRoof(g, era); if (era >= 5) mesh(rbox(1.75, 0.08, 0.6, 0.02), era >= 7 ? '#f4f6f8' : eraRoof(era), 0, 1.4, 0.85, g).rotation.x = 0.2; },
+  mg(g, era) { eraRing(g, era); }, havan(g, era) { eraRing(g, era); }, ucak(g, era) { eraRing(g, era); if (era >= 6) { const d = mesh(rbox(0.9, 0.45, 0.05, 0.02), '#e9eef2', -0.75, 1.2, -0.6, g); d.rotation.set(-0.3, 0.6, 0); mesh(cyl(0.04, 0.04, 1.0, 6), '#cfd6dc', -0.75, 0.6, -0.6, g); } },
+  kule(g, era) { eraRing(g, era);
+    if (era >= 5) { hideIf(g, 'leg'); mesh(cyl(0.42, 0.55, 2.3, era === 5 ? 8 : 12), eraWall(era), 0, 1.2, 0, g, era === 6 ? metal(eraWall(era)) : null); mesh(cyl(0.44, 0.44, 0.08, 12), '#x', 0, 1.8, 0, g, eraAcc(era) || mat(eraRoof(era))); mesh(rbox(0.3, 0.5, 0.05, 0.02), '#1f2326', 0, 0.35, 0.53, g); }
+    if (era >= 4) { hideIf(g, 'troof'); if (era < 7) { const r = mesh(new THREE.CylinderGeometry(era >= 6 ? 1.0 : 0.5, 1.15, era >= 6 ? 0.25 : 0.55, era >= 5 ? 8 : 4), eraRoof(era), 0, 3.5, 0, g, era === 6 ? metal(eraRoof(era)) : null); r.rotation.y = Math.PI / 4; }
+      else { mesh(new THREE.SphereGeometry(0.9, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), eraRoof(era), 0, 3.25, 0, g, era === 8 ? metal('#f2c230') : new THREE.MeshStandardMaterial({ color: '#a8e8ff', roughness: 0.1, transparent: true, opacity: 0.55 })); } } },
+  kamp(g, era) { if (era < 4) return; const ts = g.children.filter(c => c.userData.tent); for (const t of ts) { t.visible = false; const [x, z, r] = t.userData.tent, k = new THREE.Group(); k.position.set(x, 0, z); k.rotation.y = r; g.add(k);
+      if (era < 7) { mesh(rbox(1.3, 0.75, 0.95, 0.05), eraWall(era), 0, 0.42, 0, k, era === 6 ? metal(eraWall(era)) : null); if (era === 6) { const rf = mesh(new THREE.CylinderGeometry(0.48, 0.48, 1.32, 12, 1, false, 0, Math.PI), eraRoof(era), 0, 0.8, 0, k, metal(eraRoof(era))); rf.rotation.z = Math.PI / 2; } else mesh(rbox(1.4, 0.1, 1.05, 0.03), eraRoof(era), 0, 0.84, 0, k); mesh(rbox(0.3, 0.45, 0.04, 0.02), '#3a3024', 0, 0.27, 0.49, k); }
+      else { mesh(new THREE.SphereGeometry(0.62, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), era === 8 ? '#2f3036' : '#f4f6f8', 0, 0.05, 0, k); mesh(new THREE.TorusGeometry(0.62, 0.035, 4, 16), '#x', 0, 0.08, 0, k, eraAcc(era)).rotation.x = Math.PI / 2; } } },
   duvar(g, era) { g.traverse(o => { if (o.userData.wb) o.material = wallMat(era, 0); else if (o.userData.wc) o.material = wallMat(era, 1); }); },
   maden(g, era) {
     const rocks = g.children.filter(c => c.userData.rock);
