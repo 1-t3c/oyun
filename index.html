@@ -893,7 +893,7 @@ const EN = {
   'Kum Kalesi': 'Sand Fort', 'Sis Burnu': 'Fog Cape', 'Taş Geçit': 'Stone Pass', 'Kurt Ormanı': 'Wolf Forest', 'Çelik Koy': 'Steel Cove',
   'Demir Kartallar': 'Iron Eagles', 'Çelik Yumruk': 'Steel Fist', 'Mavi Dalga': 'Blue Wave', 'Kum Fırtınası': 'Sandstorm', 'Gece Bekçileri': 'Night Watch', 'Volkan Taburu': 'Volcano Battalion',
 };
-EN['Taşı'] = 'Move'; EN['Ana ekrana ekle'] = 'Add to home screen'; EN['Ekle'] = 'Add'; Object.assign(EN, { 'Tekrar hoş geldin!': 'Welcome back!', 'Bu sürede:': 'Meanwhile:', 'yoktun.': 'away.', 'Hepsini topla': 'Collect all', 'asker': 'troops', 'sa': 'h' }); Object.assign(EN, { 'Komutan adın': 'Your commander name', 'Üssünün adı': 'Your base name', 'Kayıt': 'Save', 'Dışa aktar': 'Export', 'İçe aktar': 'Import', 'Kopyala': 'Copy', 'Kaydı yükle': 'Load save', 'Kod geçersiz.': 'Invalid code.', 'Kodu buraya yapıştır': 'Paste the code here', 'Kod kopyalandı.': 'Code copied.', 'Kod kopyalandı. Yeni cihazda İçe aktar ile yapıştır.': 'Code copied. Paste it with Import on the new device.', 'Kayıt bu tarayıcıda kalıcı değil. Ayarlar > Kaydı dışa aktar ile yedek al.': 'Saves are not permanent in this browser. Back up with Settings > Export.', 'Üssüm': 'My base', 'Komutan': 'Commander' }); EN['60 FPS sınırı'] = '60 FPS limit'; EN['Hava desteği'] = 'Air strike'; EN['Bombalanacak yere dokun.'] = 'Tap where to bomb.'; EN['Can'] = 'HP'; EN['sn'] = 's'; EN['dk'] = 'min'; EN['Yolu kapatır.'] = 'Blocks the path.';
+EN['Taşı'] = 'Move'; Object.assign(EN, { 'Günlük görevler': 'Daily missions', 'Bugün 3 saldırı yap': 'Attack 3 times today', '2 saldırı kazan': 'Win 2 attacks', '1.000 kaynak topla': 'Collect 1,000 resources', '10 asker eğit': 'Train 10 troops', '3 bina kur': 'Build 3 buildings', '1 kez 3 yıldız al': 'Get a 3-star win', 'Al': 'Claim', 'petrol': 'oil' }); EN['Ana ekrana ekle'] = 'Add to home screen'; EN['Ekle'] = 'Add'; Object.assign(EN, { 'Tekrar hoş geldin!': 'Welcome back!', 'Bu sürede:': 'Meanwhile:', 'yoktun.': 'away.', 'Hepsini topla': 'Collect all', 'asker': 'troops', 'sa': 'h' }); Object.assign(EN, { 'Komutan adın': 'Your commander name', 'Üssünün adı': 'Your base name', 'Kayıt': 'Save', 'Dışa aktar': 'Export', 'İçe aktar': 'Import', 'Kopyala': 'Copy', 'Kaydı yükle': 'Load save', 'Kod geçersiz.': 'Invalid code.', 'Kodu buraya yapıştır': 'Paste the code here', 'Kod kopyalandı.': 'Code copied.', 'Kod kopyalandı. Yeni cihazda İçe aktar ile yapıştır.': 'Code copied. Paste it with Import on the new device.', 'Kayıt bu tarayıcıda kalıcı değil. Ayarlar > Kaydı dışa aktar ile yedek al.': 'Saves are not permanent in this browser. Back up with Settings > Export.', 'Üssüm': 'My base', 'Komutan': 'Commander' }); EN['60 FPS sınırı'] = '60 FPS limit'; EN['Hava desteği'] = 'Air strike'; EN['Bombalanacak yere dokun.'] = 'Tap where to bomb.'; EN['Can'] = 'HP'; EN['sn'] = 's'; EN['dk'] = 'min'; EN['Yolu kapatır.'] = 'Blocks the path.';
 // dükkân açıklamaların ilk cümlesini kullanır: ilk cümleler de sözlükte olsun
 for (const [k, v] of Object.entries({ ...EN })) { const a = k.split(/(?<=\.) /), b = v.split(/(?<=\.) /); if (a.length > 1 && a.length === b.length && !EN[a[0]]) EN[a[0]] = b[0]; }
 let LANG = PREF.lang || ((navigator.language || 'tr').toLowerCase().startsWith('tr') ? 'tr' : 'en');
@@ -1844,19 +1844,30 @@ $('achBtn').onclick = () => { sfx('click'); openAch(); };
 const DAILY = [['g', 300], ['f', 300], ['g', 600], ['f', 600], ['g', 1000], ['f', 1000], ['g', 2500]];
 const today = () => new Date().toDateString();
 function dailyReady() { return S.dayLast !== today(); }
+// günlük görevler: her gün 3 küçük görev, gece yarısı yenilenir
+const DQ = [['atk', 'Bugün 3 saldırı yap', 3, 'g', 400], ['win', '2 saldırı kazan', 2, 'f', 400], ['col', '1.000 kaynak topla', 1000, 'g', 300], ['tr', '10 asker eğit', 10, 'f', 300],
+  ['built', '3 bina kur', 3, 'g', 500], ['w3', '1 kez 3 yıldız al', 1, 'g', 800], ['def', 'Bir baskını püskürt', 1, 'f', 600]];
+function dq() {
+  if (!S.dq || S.dq.d !== today()) { let h = 0; for (const c of today()) h = (h * 31 + c.charCodeAt(0)) >>> 0; const ids = []; while (ids.length < 3) { h = (h * 1103515245 + 12345) >>> 0; const i = h % DQ.length; if (!ids.includes(i)) ids.push(i); }
+    const st = ST(); S.dq = { d: today(), ids, base: Object.fromEntries(DQ.map(q => [q[0], st[q[0]] || 0])), got: [0, 0, 0] }; }
+  return S.dq.ids.map((i, j) => { const q = DQ[i], p = Math.min(q[2], (ST()[q[0]] || 0) - (S.dq.base[q[0]] || 0)); return { j, q, p, done: p >= q[2], got: S.dq.got[j], n: Math.round(q[4] * (1 + 0.5 * (hqLv() - 1)) / 50) * 50 }; });
+}
+const dqReady = () => dq().some(x => x.done && !x.got);
 function openDaily() {
   const yest = new Date(Date.now() - 864e5).toDateString();
   if (dailyReady() && S.dayLast !== yest) S.dayN = 0; // seri bozulduysa baştan
   const n = (S.dayN || 0) % 7, ready = dailyReady();
   let h = `<p style="font:800 13px Nunito;margin:0">Her gün gir, ödül büyüsün. 7. gün büyük ödül.</p><div class="days">` + DAILY.map((d, i) => `<div class="${i < n || (!ready && i === n - 1) ? 'got' : i === n && ready ? 'now' : ''}">${i + 1}. gün<br>${ICON(d[0])}<br>${fmt(d[1])}</div>`).join('') + '</div>';
   if (!ready) h += '<p style="font:800 13px Nunito">Bugünkü ödülü aldın. Yarın yine gel.</p>';
+  h += '<h4 style="margin:12px 0 6px;font:16px \'Lilita One\'">Günlük görevler</h4><div class="list" style="max-height:none">' + dq().map(x => `<div class="li"><div class="grow"><b>${x.q[1]}</b>${fmt(x.p)}/${fmt(x.q[2])} · ödül ${ICON(x.q[3])} ${fmt(x.n)}</div>${x.got ? '<span style="font:800 12px Nunito;opacity:.6">Alındı</span>' : `<button class="go" data-dq="${x.j}" ${x.done ? '' : 'disabled'}>Al</button>`}</div>`).join('') + '</div>';
   info('Günlük ödül', h);
+  document.querySelectorAll('[data-dq]').forEach(b => b.onclick = () => { const x = dq()[+b.dataset.dq]; if (!x.done || x.got) return; S.dq.got[x.j] = 1; const got = addRes(x.q[3], x.n); sfx('star'); banner(`+${fmt(got)} ${x.q[3] === 'g' ? 'altın' : 'petrol'}`, 1.2); save(); hud(); openDaily(); });
   $('iOk').textContent = ready ? 'Ödülü al' : 'Tamam';
   $('iOk').onclick = () => { if (ready) { const d = DAILY[n]; const got = addRes(d[0], d[1]); S.dayN = (S.dayN || 0) + 1; S.dayLast = today(); sfx('star'); banner(`+${fmt(got)} ${d[0] === 'g' ? 'altın' : 'petrol'}`, 1.2); save(); hud(); }
     $('iOk').textContent = 'Tamam'; $('iOk').onclick = () => { sfx('click'); $('info').classList.remove('on'); }; $('info').classList.remove('on'); };
 }
 $('dayBtn').onclick = () => { sfx('click'); openDaily(); };
-setInterval(() => { $('dayBtn').classList.toggle('dot', dailyReady()); $('achBtn').classList.toggle('dot', achReady().length > 0); }, 1500);
+setInterval(() => { $('dayBtn').classList.toggle('dot', dailyReady() || dqReady()); $('achBtn').classList.toggle('dot', achReady().length > 0); }, 1500);
 $('raidBtn').onclick = () => { sfx('click'); startRaid(); };
 // baskın zamanlayıcısı: oynadıkça ~5 dakikada bir, ilk iki saldırından sonra başlar
 setInterval(() => { if (W || $('raidBtn').classList.contains('on')) return; if (ST().atk < 2 || (S.shield || 0) > Date.now()) return; S.raidT = (S.raidT || 0) + 5; if (S.raidT >= 300) { S.raidT = 0; $('raidBtn').classList.add('on'); sfx('lose'); } }, 5000);
