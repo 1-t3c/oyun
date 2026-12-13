@@ -460,7 +460,7 @@ function island(grass, sand, noFence) {
   // uzakta küçük adacıklar
   for (const [x, z, s] of [[-34, -8, 1.2], [30, 22, 0.9], [8, -36, 1], [-24, 32, 0.8]]) { const a = new THREE.Group(); a.position.set(x, 0, z); a.scale.setScalar(s); g.add(a);
     mesh(cyl(3.2, 3.8, 1, 18), sand, 0, -0.9, 0, a); mesh(cyl(2.2, 2.8, 0.6, 18), grass, 0, -0.3, 0, a); a.userData.decoTree = true; islets.push(a); }
-  if (!noFence) fence(g, [0, 0, GW, GD]);
+  if (!noFence) g.userData.fence = fence(g, [0, 0, GW, GD]);
   if (false) {
   const FX = GW / 2 + 0.6, FZ = GD / 2 + 0.6;
   for (let i = -FX; i <= FX + 0.01; i += 2) for (const z of [-FZ, FZ]) mesh(rbox(0.25, 0.9, 0.25, 0.06), '#8b5a2b', i, 0.45, z, g);
@@ -773,6 +773,34 @@ const HQ_TH = [
     hqFlag(g, en, 1.35, 4.8, -1.35, '#f2c230'); hqDish(g, -1.1, 2.45, -1.0, 0.34); } },
 ];
 const hqTheme = () => HQ_TH[clamp(hqLv(), 1, 8) - 1];
+// ===== ÜS ÇAĞI: Komuta merkezi seviyesi bütün binaların malzemesini değiştirir =====
+// her binadaki ahşap / kum-bej / haki parçalar çağın paletine boyanır; parlak süsler, cam, metal, ışıklar korunur.
+const ERA = [ // [ahşap, kum/duvar, haki/çatı, taban]
+  null, ['#6b4223', null, null, null], ['#8a6a3a', null, '#6e7a3a', null],
+  ['#5a3a26', '#b55a40', '#4a4e55', '#9a948a'], ['#7d817c', '#a9ada8', '#5d625e', '#7d807c'],
+  ['#5f6d7a', '#9fb0bf', '#46566a', '#5f646a'], ['#c9cfd4', '#eef1f3', '#3ec6c0', '#c9cfd4'], ['#232327', '#3a3a40', '#e2b23a', '#2c2c30']];
+const _c = new THREE.Color(), _h = {}, _t = {};
+function eraMat(era, hex) {
+  const key = 'e' + era + hex; if (mats[key] !== undefined) return mats[key];
+  _c.set(hex).getHSL(_h, THREE.SRGBColorSpace); let cls = -1, ref = 0;
+  if (_h.s < 0.66 && _h.s > 0.2) { if (_h.h >= 0.04 && _h.h < 0.12 && _h.l < 0.45) { cls = 0; ref = 0.33; } else if (_h.h >= 0.07 && _h.h < 0.16 && _h.l >= 0.45) { cls = 1; ref = 0.6; } else if (_h.h >= 0.16 && _h.h < 0.32) { cls = 2; ref = 0.35; } }
+  const tgt = cls >= 0 && ERA[era - 1] && ERA[era - 1][cls];
+  if (!tgt) return (mats[key] = null);
+  _c.set(tgt).getHSL(_t, THREE.SRGBColorSpace); const m = new THREE.MeshStandardMaterial({ roughness: era >= 6 ? 0.5 : 0.75, metalness: era === 6 ? 0.25 : 0 });
+  m.color.setHSL(_t.h, _t.s, clamp(_t.l + (_h.l - ref) * 0.6, 0.06, 0.95), THREE.SRGBColorSpace); return (mats[key] = m);
+}
+function eraSkin(g, era) {
+  if (era < 2) { g.traverse(o => { if (o.isMesh && o.userData.c0) o.material = mat(o.userData.c0); }); return; }
+  g.traverse(o => { if (!o.isMesh || !o.material || !o.material.isMeshStandardMaterial) return;
+    if (!o.userData.c0) { if (o.material.metalness > 0.3 || o.material.transparent) return; o.userData.c0 = '#' + o.material.color.getHexString(); }
+    o.material = eraMat(era, o.userData.c0) || mat(o.userData.c0); });
+}
+function eraTrim(g, b, era) { // çağ tabanı: 4+ taş/beton/çelik, 7 parlayan şerit, 8 altın şerit
+  const t = ERA[era - 1] && ERA[era - 1][3]; if (!t || NODECO.has(b.k) || b.k === 'hq') return; const w = T[b.k].sz - 0.12;
+  mesh(rbox(w, 0.08, w, 0.03), t, 0, 0.04, 0, g);
+  if (era >= 7) mesh(rbox(w + 0.02, 0.025, w + 0.02, 0.01), '#x', 0, 0.085, 0, g, era === 7 ? glow('#3ec6c0') : metal('#e2b23a'));
+}
+const baseEra = bs => clamp((bs.find(b => b.k === 'hq') || { lv: 1 }).lv, 1, 8);
 const NODECO = new Set(['duvar', 'tel', 'mayin', 'tuzak']);
 function lvDeco(g, b, enemy) {
   if (NODECO.has(b.k) || b.k === 'hq' || b.lv < 3) return;
@@ -784,9 +812,9 @@ function lvDeco(g, b, enemy) {
   if (b.lv >= 5) { const r = mesh(new THREE.TorusGeometry(sz * 0.5 - 0.08, 0.035, 4, 4), gold, 0, 0.05, 0, g); r.rotation.set(Math.PI / 2, 0, Math.PI / 4); r.scale.set(1.41, 1.41, 1); }
 }
 class Base {
-  constructor(bs, island, enemy, noLbl) { this.noLbl = noLbl; this.bs = bs; this.island = island; this.enemy = enemy; this.g = new THREE.Group(); island.add(this.g); this.objs = new Map(); this.lbl = new Map(); this.links = new THREE.Group(); this.g.add(this.links); bs.forEach(b => this.spawn(b, false)); this.relink(); }
+  constructor(bs, island, enemy, noLbl) { this.era = baseEra(bs); if (island.userData.fence) eraSkin(island.userData.fence, this.era); this.noLbl = noLbl; this.bs = bs; this.island = island; this.enemy = enemy; this.g = new THREE.Group(); island.add(this.g); this.objs = new Map(); this.lbl = new Map(); this.links = new THREE.Group(); this.g.add(this.links); bs.forEach(b => this.spawn(b, false)); this.relink(); }
   spawn(b, pop = true) {
-    const g = new THREE.Group(); B[b.k](g, b, this.enemy); lvDeco(g, b, this.enemy); g.userData.id = b.id; this.g.add(g); this.objs.set(b.id, g);
+    const g = new THREE.Group(); B[b.k](g, b, this.enemy); if (b.k !== 'hq') { eraSkin(g, this.era); eraTrim(g, b, this.era); } lvDeco(g, b, this.enemy); g.userData.id = b.id; this.g.add(g); this.objs.set(b.id, g);
     if (b.up && !this.enemy && !this.noLbl) scaffold(g, T[b.k].sz, LH[b.k] || 1.5, b.up.yeni);
     const [x, z] = cellCenter(b.x, b.z, T[b.k].sz); g.position.set(x, 0, z);
     g.userData.pop = pop ? 0 : 1;
@@ -794,6 +822,7 @@ class Base {
     return g;
   }
   rebuild(b) { const old = this.objs.get(b.id); this.g.remove(old); this.objs.delete(b.id); const d = this.lbl.get(b.id); if (d) { d.remove(); this.lbl.delete(b.id); } const g = this.spawn(b); g.userData.pop = 0.35; if (b.k === 'duvar') this.relink(); }
+  reskin() { this.era = baseEra(this.bs); for (const b of this.bs) if (this.objs.has(b.id) && b.k !== 'hq') { const old = this.objs.get(b.id); this.g.remove(old); this.objs.delete(b.id); const d = this.lbl.get(b.id); if (d) { d.remove(); this.lbl.delete(b.id); } this.spawn(b, false); } this.relink(); }
   move(b) { const g = this.objs.get(b.id), [x, z] = cellCenter(b.x, b.z, T[b.k].sz); g.position.set(x, 0, z); }
   remove(b) { const g = this.objs.get(b.id); if (g) this.g.remove(g); this.objs.delete(b.id); const d = this.lbl.get(b.id); if (d) d.remove(); this.lbl.delete(b.id); }
   relink() {
@@ -803,6 +832,7 @@ class Base {
       const [x, z] = cellCenter(w.x, w.z, 1), lv = Math.min(w.lv, n.lv);
       if (lv >= 3) mesh(rbox(dx ? 0.4 : 0.6, 0.8, dx ? 0.6 : 0.4, 0.05), lv >= 5 ? '#8c9096' : '#b5b2aa', x + dx * 0.5, 0.4, z + dz * 0.5, this.links);
       else for (let i = 0; i < 3; i++) mesh(rbox(dx ? 0.5 : 0.56, 0.28, dx ? 0.56 : 0.5, 0.13), i === 1 ? '#cdb27a' : '#c4a86f', x + dx * 0.5, 0.15 + i * 0.27, z + dz * 0.5, this.links); }
+    eraSkin(this.links, this.era);
   }
   dispose() { this.island.remove(this.g); for (const d of this.lbl.values()) d.remove(); this.lbl.clear(); }
 }
@@ -1338,7 +1368,7 @@ function stepCamFly(dt) {
 function finishUp(b, quiet) {
   if (!b.up) return; const yeni = b.up.yeni; delete b.up; if (!yeni) b.lv++;
   home.rebuild(b); dust(b); if (!quiet) { sfx('star'); const g = home.objs.get(b.id); if (g) floatAt(g.position.x, (LH[b.k] || 2) + 0.6, g.position.z, yeni ? 'Bitti!' : `Seviye ${b.lv}!`); }
-  if (b.k === 'hq' && !yeni) { buildHomeFence(); if (!quiet) themeShow(b); }
+  if (b.k === 'hq' && !yeni) { buildHomeFence(); home.reskin(); if (!quiet) themeShow(b); }
   if (b.k === 'duvar') home.relink(); if (sel === b) sheet(b); save(); hud();
 }
 function checkBuilds() { const now = Date.now(); for (const b of S.b) if (b.up && b.up.end <= now) finishUp(b, !!W); }
