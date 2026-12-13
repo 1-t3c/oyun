@@ -1511,13 +1511,13 @@ function checkBuilds() { const now = Date.now(); for (const b of S.b) if (b.up &
 function rush(b) { const c = rushCost(b); if (S.g < c) { tip('Yeterli altın yok.'); return; } S.g -= c; b.up.end = Date.now(); finishUp(b); }
 function train(k, quiet) {
   const u = UNITS[k]; if (S.f < u.cost || armyCapOf(S.b) - armyUsed() < u.space) return false;
-  S.f -= u.cost; S.q.push(k); ST().tr++; if (!quiet) { save(); hud(); sheet(sel); } return true;
+  S.f -= u.cost; S.q.push(k); ST().tr++; if (!quiet) { save(); hud(); if (sel) sheet(sel); } return true;
 }
 function unitLocked(k) { const u = UNITS[k], gm = Math.max(0, ...S.b.filter(b => b.k === 'garaj' && !b.up?.yeni).map(b => b.lv)); return kislaMax(S.b) < u.kisla || (u.garaj && gm < (u.garajLv || 1)); }
 // son savaşın ordusunu tek dokunuşla yeniden eğit (petrol ve yer yettiği kadar)
 function retrain() { const L = S.lastArmy || {}; let n = 0, go = true;
   while (go) { go = false; for (const k in L) { const have = (S.army[k] || 0) + S.q.filter(q => q === k).length; if (UNITS[k] && !unitLocked(k) && have < L[k] && train(k, true)) { n++; go = true; } } }
-  save(); hud(); sheet(sel); tip(n ? `${n} asker sıraya girdi` : 'Petrol ya da ordu yeri yetmiyor'); }
+  save(); hud(); if (sel) sheet(sel); tip(n ? `${n} asker sıraya girdi` : 'Petrol ya da ordu yeri yetmiyor'); }
 
 // dükkân
 let shopTab = 'k', shopSig = '';
