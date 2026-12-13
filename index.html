@@ -475,9 +475,9 @@ function island(grass, sand, noFence) {
   return g;
 }
 const homeIsland = island('#7cc04f', '#c9a46a', true);
-let homeFence = null, lockedMesh = null;
+let homeFence = null, lockedMesh = null, homeGround = null;
 function buildHomeFence() {
-  if (homeFence) homeIsland.remove(homeFence); homeFence = fence(homeIsland, AREAS[S.area || 0], hqTheme());
+  if (homeFence) homeIsland.remove(homeFence); homeFence = fence(homeIsland, AREAS[S.area || 0], hqTheme()); if (homeGround) homeIsland.remove(homeGround); homeGround = eraGround(homeIsland, AREAS[S.area || 0], baseEra(S.b));
   if (lockedMesh) homeIsland.remove(lockedMesh);
   const A = AREAS[S.area || 0]; if (S.area >= 2) { lockedMesh = null; return; }
   // kilitli arazi biraz koyu
@@ -601,7 +601,7 @@ const B = {
     if (en) g.visible = false;
   },
   duvar(g, b) {
-    if (b.lv >= 3) { const c = b.lv >= 5 ? '#8c9096' : '#b5b2aa'; mesh(rbox(0.8, 0.9, 0.62, 0.08), c, 0, 0.45, 0, g); mesh(rbox(0.86, 0.12, 0.68, 0.04), b.lv >= 5 ? '#f2b632' : '#9a978f', 0, 0.95, 0, g); return; }
+    if (b.lv >= 3) { mesh(rbox(0.8, 0.9, 0.62, 0.08), '#b5b2aa', 0, 0.45, 0, g).userData.wb = 1; mesh(rbox(0.86, 0.12, 0.68, 0.04), '#9a978f', 0, 0.95, 0, g).userData.wc = 1; if (b.lv >= 5) mesh(rbox(0.5, 0.06, 0.66, 0.02), '#2b2b2b', 0, 0.62, 0, g); return; }
     const c = b.lv === 2 ? ['#b39760', '#c3a56c', '#ad925b'] : ['#bfa36c', '#cdb27a', '#c4a86f'];
     mesh(rbox(0.62, 0.3, 0.62, 0.14), c[0], 0, 0.15, 0, g); mesh(rbox(0.6, 0.3, 0.6, 0.14), c[1], 0, 0.43, 0, g); mesh(rbox(0.58, 0.28, 0.58, 0.13), c[2], 0, 0.7, 0, g);
   },
@@ -776,7 +776,7 @@ const hqTheme = () => HQ_TH[clamp(hqLv(), 1, 8) - 1];
 // ===== ÜS ÇAĞI: Komuta merkezi seviyesi bütün binaların malzemesini değiştirir =====
 // her binadaki ahşap / kum-bej / haki parçalar çağın paletine boyanır; parlak süsler, cam, metal, ışıklar korunur.
 const ERA = [ // [ahşap, kum/duvar, haki/çatı, taban]
-  null, ['#6b4223', null, null, null], ['#8a6a3a', null, '#6e7a3a', null],
+  null, ['#5a3a1e', '#b98a55', '#7a5230', null], ['#a08455', '#d9c48e', '#8f8a4a', null],
   ['#5a3a26', '#b55a40', '#4a4e55', '#9a948a'], ['#7d817c', '#a9ada8', '#5d625e', '#7d807c'],
   ['#5f6d7a', '#9fb0bf', '#46566a', '#5f646a'], ['#c9cfd4', '#eef1f3', '#3ec6c0', '#c9cfd4'], ['#232327', '#3a3a40', '#e2b23a', '#2c2c30']];
 const _c = new THREE.Color(), _h = {}, _t = {};
@@ -807,7 +807,10 @@ function headframe(g, x, z, h, era) { const [c, acc] = eraFrame(era), m = era >=
   for (let y = h * 0.3; y < h; y += h * 0.3) mesh(rbox(0.6 * (1 - y / h * 0.5), 0.07, 0.08, 0.02), c, x, y, z, g, m);
   const w = mesh(cyl(0.34, 0.34, 0.08, 16), c, x, h + 0.05, z, g, acc || m); w.rotation.x = Math.PI / 2; g.userData.wheel = w;
   mesh(cyl(0.02, 0.02, h, 4), '#2b2b2b', x + 0.3, h / 2 + 0.05, z, g); }
+const wallCols = era => [null, ['#b5b2aa', '#9a978f'], ['#b5b2aa', '#9a978f'], ['#c9b78a', '#a8956a'], ['#a8553e', '#d9cbb4'], ['#a9ada8', '#7d807c'], ['#8597a8', '#5f6d7a'], ['#eef1f3', '#3ec6c0'], ['#2f3036', '#e2b23a']][era];
+const wallMat = (era, i) => { const c = wallCols(era)[i]; return i && era >= 7 ? (era === 7 ? glow(c) : metal(c)) : mat(c); };
 const ERA_ADD = {
+  duvar(g, era) { g.traverse(o => { if (o.userData.wb) o.material = wallMat(era, 0); else if (o.userData.wc) o.material = wallMat(era, 1); }); },
   maden(g, era) {
     const rocks = g.children.filter(c => c.userData.rock);
     if (era >= 3 && era < 5) { // taş istinat duvarı + kırmızımsı kaya
@@ -847,6 +850,29 @@ const ERA_ADD = {
     if (era >= 7) mesh(cyl(1.09, 1.09, 0.08, 24), '#x', 0, 1.0, 0, g, eraFrame(era)[1]);
   },
 };
+// çağ zemini: yalnız üs alanı (çitin içi); ada çimeni dışarıda kalır
+const gTex = {};
+function groundTex(era) {
+  if (gTex[era]) return gTex[era]; const N = 128, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'); let r = 7;
+  const R = () => (r = (r * 16807) % 2147483647) / 2147483647;
+  if (era <= 3) { x.fillStyle = era === 3 ? '#cdb47e' : '#a98a5a'; x.fillRect(0, 0, N, N); for (let i = 0; i < 260; i++) { x.fillStyle = `rgba(${R() < .5 ? '90,70,40' : '230,210,160'},${0.12 + R() * 0.18})`; x.beginPath(); x.arc(R() * N, R() * N, 1 + R() * 4, 0, 7); x.fill(); } }
+  else if (era <= 5) { x.fillStyle = era === 4 ? '#6a5a4a' : '#7a7a76'; x.fillRect(0, 0, N, N); const s = N / 4;
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const o = (j % 2) * s / 2, v = 150 + R() * 40 | 0; x.fillStyle = era === 4 ? `rgb(${v},${v * 0.72 | 0},${v * 0.58 | 0})` : `rgb(${v},${v},${v - 6})`;
+      for (const k of [0, -N]) x.fillRect(i * s + o + 2 + k, j * s + 2, s - 4, s - 4); } }
+  else if (era === 6) { x.fillStyle = '#a3a6a2'; x.fillRect(0, 0, N, N); for (let i = 0; i < 300; i++) { x.fillStyle = `rgba(80,80,80,${R() * 0.12})`; x.fillRect(R() * N, R() * N, 2, 2); } x.strokeStyle = '#7d807c'; x.lineWidth = 3; x.strokeRect(1.5, 1.5, N - 3, N - 3); }
+  else if (era === 7) { x.fillStyle = '#d6dbdf'; x.fillRect(0, 0, N, N); x.strokeStyle = '#b9c0c6'; x.lineWidth = 2; x.strokeRect(1, 1, N - 2, N - 2); x.fillStyle = '#3ec6c0'; x.fillRect(0, N / 2 - 2, N, 4); }
+  else { x.fillStyle = '#2a2a2f'; x.fillRect(0, 0, N, N); x.strokeStyle = '#3a3a40'; x.lineWidth = 3; x.strokeRect(1.5, 1.5, N - 3, N - 3); x.fillStyle = '#e2b23a'; x.fillRect(N / 2 - 3, N / 2 - 3, 6, 6); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return (gTex[era] = t);
+}
+function eraGround(parent, A, era) {
+  if (era < 2) return null; const w = A[2] - A[0], d = A[3] - A[1], g = new THREE.Group(); parent.add(g);
+  const tex = groundTex(era).clone(); tex.needsUpdate = true; const per = era <= 3 ? 4 : era <= 5 ? 2 : 2; tex.repeat.set(w / per, d / per);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ map: tex, roughness: era >= 7 ? 0.5 : 0.9, transparent: era <= 3, opacity: era === 2 ? 0.55 : 0.75 })); m.rotation.x = -Math.PI / 2;
+  m.position.set((A[0] + A[2]) / 2 - GW / 2, 0.006, (A[1] + A[3]) / 2 - GD / 2); m.receiveShadow = true; g.add(m);
+  if (era >= 7) { const cx = (A[0] + A[2]) / 2 - GW / 2, cz = (A[1] + A[3]) / 2 - GD / 2, em = era === 7 ? glow('#3ec6c0') : metal('#e2b23a');
+    for (const [x, z, ww, dd] of [[cx, A[1] - GD / 2, w, 0.14], [cx, A[3] - GD / 2, w, 0.14], [A[0] - GW / 2, cz, 0.14, d], [A[2] - GW / 2, cz, 0.14, d]]) { const e = new THREE.Mesh(rbox(ww, 0.04, dd, 0.01), em); e.position.set(x, 0.02, z); g.add(e); } }
+  return g;
+}
 const baseEra = bs => clamp((bs.find(b => b.k === 'hq') || { lv: 1 }).lv, 1, 8);
 const NODECO = new Set(['duvar', 'tel', 'mayin', 'tuzak']);
 function lvDeco(g, b, enemy) {
@@ -859,7 +885,7 @@ function lvDeco(g, b, enemy) {
   if (b.lv >= 5) { const r = mesh(new THREE.TorusGeometry(sz * 0.5 - 0.08, 0.035, 4, 4), gold, 0, 0.05, 0, g); r.rotation.set(Math.PI / 2, 0, Math.PI / 4); r.scale.set(1.41, 1.41, 1); }
 }
 class Base {
-  constructor(bs, island, enemy, noLbl) { this.era = baseEra(bs); if (island.userData.fence) eraSkin(island.userData.fence, this.era); this.noLbl = noLbl; this.bs = bs; this.island = island; this.enemy = enemy; this.g = new THREE.Group(); island.add(this.g); this.objs = new Map(); this.lbl = new Map(); this.links = new THREE.Group(); this.g.add(this.links); bs.forEach(b => this.spawn(b, false)); this.relink(); }
+  constructor(bs, island, enemy, noLbl) { this.era = baseEra(bs); if (island.userData.fence) { eraSkin(island.userData.fence, this.era); if (island.userData.ground) island.remove(island.userData.ground); island.userData.ground = eraGround(island, [0, 0, GW, GD], this.era); } this.noLbl = noLbl; this.bs = bs; this.island = island; this.enemy = enemy; this.g = new THREE.Group(); island.add(this.g); this.objs = new Map(); this.lbl = new Map(); this.links = new THREE.Group(); this.g.add(this.links); bs.forEach(b => this.spawn(b, false)); this.relink(); }
   spawn(b, pop = true) {
     const g = new THREE.Group(); B[b.k](g, b, this.enemy); if (b.k !== 'hq') { if (ERA_ADD[b.k]) ERA_ADD[b.k](g, this.era); eraSkin(g, this.era); eraTrim(g, b, this.era); } lvDeco(g, b, this.enemy); g.userData.id = b.id; this.g.add(g); this.objs.set(b.id, g);
     if (b.up && !this.enemy && !this.noLbl) scaffold(g, T[b.k].sz, LH[b.k] || 1.5, b.up.yeni);
@@ -877,7 +903,7 @@ class Base {
     const walls = this.bs.filter(b => b.k === 'duvar' && !b.dead), at = new Map(walls.map(w => [w.x + ',' + w.z, w]));
     for (const w of walls) for (const [dx, dz] of [[1, 0], [0, 1]]) { const n = at.get((w.x + dx) + ',' + (w.z + dz)); if (!n) continue;
       const [x, z] = cellCenter(w.x, w.z, 1), lv = Math.min(w.lv, n.lv);
-      if (lv >= 3) mesh(rbox(dx ? 0.4 : 0.6, 0.8, dx ? 0.6 : 0.4, 0.05), lv >= 5 ? '#8c9096' : '#b5b2aa', x + dx * 0.5, 0.4, z + dz * 0.5, this.links);
+      if (lv >= 3) mesh(rbox(dx ? 0.4 : 0.6, 0.8, dx ? 0.6 : 0.4, 0.05), '#b5b2aa', x + dx * 0.5, 0.4, z + dz * 0.5, this.links, wallMat(this.era, 0));
       else for (let i = 0; i < 3; i++) mesh(rbox(dx ? 0.5 : 0.56, 0.28, dx ? 0.56 : 0.5, 0.13), i === 1 ? '#cdb27a' : '#c4a86f', x + dx * 0.5, 0.15 + i * 0.27, z + dz * 0.5, this.links); }
     eraSkin(this.links, this.era);
   }
