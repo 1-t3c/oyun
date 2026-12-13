@@ -189,6 +189,7 @@ body.editing #atkBtn,body.editing #shopBtn,body.editing #raidBtn,body.editing #q
 <div id="guide"><span class="gt"></span><span class="gh">👇</span></div>
 <div id="banner"></div>
 <div id="edit"><div id="eTxt"></div><div class="row"><button class="x" id="eAuto">Otomatik yerleştir</button><button class="x" id="eWall">🧱 Duvar çiz</button></div><div class="row"><button class="x" id="eNo">İptal</button><button class="go" id="eOk">Kaydet</button></div></div>
+<div id="testB" style="display:none;position:fixed;top:calc(env(safe-area-inset-top,0px) + 40px);left:50%;transform:translateX(-50%);background:#c8483a;color:#fff;font:800 11px Nunito;padding:2px 10px;border-radius:9px;z-index:7;pointer-events:none">TEST MODU · ∞</div>
 <div id="abar"><div id="abName"></div><div id="abBtns"></div></div>
 <div id="place"><button class="x" id="pNo">İptal</button><span id="pTxt"></span><button class="go" id="pOk">Yerleştir</button></div>
 
@@ -201,6 +202,7 @@ body.editing #atkBtn,body.editing #shopBtn,body.editing #raidBtn,body.editing #q
   <div id="troops"></div>
 </div>
 
+<div class="panel" id="upc"><h2 id="ucT"></h2><div id="ucL" style="font:800 14px Nunito;line-height:1.9;margin:6px 0 10px"></div><div class="row" id="ucB"></div></div>
 <div class="panel" id="sheet">
   <h2 id="sTitle"></h2>
   <p id="sText"></p>
@@ -335,24 +337,27 @@ const fresh = () => ({ v: 3, g: 600, f: 400, tr: 0, nid: 10, army: { piyade: 6 }
   { id: 4, k: 'kisla', x: 6, z: 15, lv: 1 },
   { id: 5, k: 'mg', x: 18, z: 15, lv: 1 },
 ] });
+// gizli test modu (?test=utku): sınırsız kaynak, anında inşa; ayrı kayıt (us3-test), gerçek kayıt us3'e dokunulmaz
+const TEST = (() => { try { if (new URLSearchParams(location.search).get('test') === 'utku') localStorage.setItem('testmod', '1'); return localStorage.getItem('testmod') === '1'; } catch (e) { return false; } })();
+const SKEY = TEST ? 'us3-test' : 'us3';
 let S = fresh();
-try { const s = JSON.parse(localStorage.getItem('us3')); if (s && s.v === 3) S = s; } catch (e) {}
+try { if (TEST && !localStorage.getItem(SKEY) && localStorage.getItem('us3')) localStorage.setItem(SKEY, localStorage.getItem('us3')); const s = JSON.parse(localStorage.getItem(SKEY)); if (s && s.v === 3) S = s; } catch (e) {}
 if (S.area === undefined) { const A = [4, 3, 24, 21]; S.area = S.b.every(b => b.x >= A[0] && b.z >= A[1] && b.x + T[b.k].sz <= A[2] && b.z + T[b.k].sz <= A[3]) ? 0 : 2; }
 S.camp ||= []; S.ach ||= {};
 const ST = () => (S.st ||= { col: 0, tr: 0, atk: 0, w3: 0 });
 const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const myName = () => S.name || 'Komutan';
 let localOK = true, cloudDoc = null, cloudT = 0, cloudBusy = false, savedT = 0;
-const save = () => { S.t = Date.now(); try { localStorage.setItem('us3', JSON.stringify(S)); localOK = true; } catch (e) { localOK = false; } cloudPush(); };
+const save = () => { S.t = Date.now(); try { localStorage.setItem(SKEY, JSON.stringify(S)); localOK = true; } catch (e) { localOK = false; } cloudPush(); };
 // kalıcı bulut kaydı (artifact veritabanı, kişiye özel): en çok 10 sn'de bir, sayfa kapanırken hemen
 function cloudPush(now) {
-  if (!cloudDoc || cloudBusy) return; if (!now && Date.now() - cloudT < 10000) return;
+  if (TEST || !cloudDoc || cloudBusy) return; if (!now && Date.now() - cloudT < 10000) return;
   cloudBusy = true; cloudT = Date.now(); const data = { s: JSON.stringify(S), t: S.t || Date.now() };
   cloudDoc.set(data).then(() => { savedT = Date.now(); }).catch(() => {}).finally(() => { cloudBusy = false; });
 }
 async function cloudInit() {
   try {
-    if (!window.claude || !claude.use) return noCloud();
+    if (TEST || !window.claude || !claude.use) return noCloud();
     const db = await claude.use('db'), user = await claude.use('user'); if (!db || !user) return noCloud();
     const id = await user.id(); if (!id) return noCloud();
     const doc = db.doc('data/users/' + id + '/oyun'); const snap = await doc.get();
@@ -382,11 +387,11 @@ const maxLvOf = b => b.k === 'hq' ? HQMAX : hqLv(); // hiçbir bina komuta merke
 const ERA_AD = ['Sahra', 'Ahşap', 'Kum torbası', 'Tuğla', 'Beton', 'Çelik', 'Teknoloji', 'Elit'];
 // inşa süresi (saniye) ve işçiler
 const NOTIME = { duvar: 1, tel: 1, mayin: 1 };
-const buildSec = k => NOTIME[k] ? 0 : clamp(Math.round(T[k].fiyat / 25), 3, 90);
-const upSec = b => b.k === 'hq' ? Math.round(60 * Math.pow(2, b.lv - 1)) : NOTIME[b.k] ? 0 : clamp(Math.round(T[b.k].fiyat * Math.pow(1.75, b.lv) / 14), 6, 3600);
+const buildSec = k => TEST || NOTIME[k] ? 0 : clamp(Math.round(T[k].fiyat / 25), 3, 90);
+const upSec = b => TEST ? 0 : b.k === 'hq' ? Math.round(60 * Math.pow(2, b.lv - 1)) : NOTIME[b.k] ? 0 : clamp(Math.round(T[b.k].fiyat * Math.pow(1.75, b.lv) / 14), 6, 3600);
 const workers = () => 2 + S.b.filter(b => b.k === 'isci' && !b.up?.yeni).length;
 const busy = () => S.b.filter(b => b.up).length;
-const freeWorker = () => busy() < workers();
+const freeWorker = () => TEST || busy() < workers();
 const fmtT = s => { s = Math.max(0, Math.ceil(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return h ? `${h}sa ${m}dk` : m ? `${m}:${String(x).padStart(2, '0')}` : `${x} sn`; };
 const left = b => (b.up.end - Date.now()) / 1000;
 const rushCost = b => Math.max(1, Math.ceil(left(b) / 3));
@@ -1153,7 +1158,8 @@ const EN = {
   'Kum Kalesi': 'Sand Fort', 'Sis Burnu': 'Fog Cape', 'Taş Geçit': 'Stone Pass', 'Kurt Ormanı': 'Wolf Forest', 'Çelik Koy': 'Steel Cove',
   'Demir Kartallar': 'Iron Eagles', 'Çelik Yumruk': 'Steel Fist', 'Mavi Dalga': 'Blue Wave', 'Kum Fırtınası': 'Sandstorm', 'Gece Bekçileri': 'Night Watch', 'Volkan Taburu': 'Volcano Battalion',
 };
-EN['Taşı'] = 'Move'; Object.assign(EN, { 'Sahra': 'Desert', 'Ahşap': 'Wood', 'Kum torbası': 'Sandbag', 'Tuğla': 'Brick', 'Beton': 'Concrete', 'Çelik': 'Steel', 'Teknoloji': 'Tech', 'Elit': 'Elite' }); EN_RX.push([/^Görünüm: ([^→]+?)(?: → (.+))?$/, (m, a, b) => 'Look: ' + (EN[a] || a) + (b ? ' → ' + (EN[b] || b) : '')]); Object.assign(EN, { 'Bilgi': 'Info', 'Topla': 'Collect', 'Eğit': 'Train', 'Ordu': 'Army', 'Araç': 'Vehicles', 'Çağ': 'Era', 'Satır seç': 'Select row', 'Emin misin?': 'Sure?', 'Dolu': 'Max', 'Yeterli kaynak yok.': 'Not enough resources.' });
+EN['Taşı'] = 'Move'; Object.assign(EN, { 'Vazgeç': 'Cancel', 'Test modu (sınırsız)': 'Test mode (unlimited)', 'Kapat': 'Close', 'Anında': 'Instant', 'Yeni binalar ve bütün binalar için bir seviye daha açılır': 'Unlocks new buildings and one more level for every building' });
+EN_RX.push([/^(.+) → Seviye (\d+)$/, (m, a, b) => `${EN[a] || a} → Level ${b}`], [/^Can: /, 'HP: '], [/^Altın üretimi: /, 'Gold production: '], [/^Petrol üretimi: /, 'Oil production: '], [/^Birikim: /, 'Holds: '], [/^Altın kapasitesi: /, 'Gold capacity: '], [/^Petrol kapasitesi: /, 'Oil capacity: '], [/^Hasar: /, 'Damage: '], [/^Ordu yeri: /, 'Army space: '], [/^Fiyat: /, 'Cost: '], [/ · Süre: /, ' · Time: '], [/ \(her biri\)$/, ' (each)']); Object.assign(EN, { 'Sahra': 'Desert', 'Ahşap': 'Wood', 'Kum torbası': 'Sandbag', 'Tuğla': 'Brick', 'Beton': 'Concrete', 'Çelik': 'Steel', 'Teknoloji': 'Tech', 'Elit': 'Elite' }); EN_RX.push([/^Görünüm: ([^→]+?)(?: → (.+))?$/, (m, a, b) => 'Look: ' + (EN[a] || a) + (b ? ' → ' + (EN[b] || b) : '')]); Object.assign(EN, { 'Bilgi': 'Info', 'Topla': 'Collect', 'Eğit': 'Train', 'Ordu': 'Army', 'Araç': 'Vehicles', 'Çağ': 'Era', 'Satır seç': 'Select row', 'Emin misin?': 'Sure?', 'Dolu': 'Max', 'Yeterli kaynak yok.': 'Not enough resources.' });
 EN_RX.push([/^Duvar ×(\d+) \(Seviye (\d+)\)$/, (m, a, b) => `Wall ×${a} (Level ${b})`], [/^(.+) \(Seviye (\d+)\)$/, (m, a, b) => `${EN[a] || a} (Level ${b})`], [/^(\d+) duvar yükseltildi\.$/, (m, a) => `${a} walls upgraded.`], [/^(.+) inşaatı iptal edildi, (\S+) geri geldi\.$/, (m, a, b) => `${EN[a] || a} construction cancelled, ${b} refunded.`], [/^Yükseltme iptal edildi, (\S+) geri geldi\.$/, (m, a) => `Upgrade cancelled, ${a} refunded.`]); Object.assign(EN, { 'Otomatik yerleştir': 'Auto layout', '🧱 Duvar çiz': '🧱 Draw walls', 'Kaydet': 'Save', 'Üs düzeni kaydedildi.': 'Base layout saved.', 'Orası dolu, bina eski yerine döndü.': 'That spot is taken, the building went back.' }); EN_RX.push([/^(?:(.+) seçili · )?Depoda duvar: (\d+)(.*)$/, (m, a, n, r) => `${a ? (EN[a] || a) + ' selected · ' : ''}Walls in storage: ${n}${r.replace(' · Boş yerde sürükle: duvar koy, duvarda sürükle: kaldır', ' · Drag on empty ground: place walls, drag on walls: remove').replace(' · Önizleme: beğendiysen Kaydet', ' · Preview: Save if you like it').replace(' · Binayı sürükleyerek taşı', ' · Drag a building to move it')}`]); EN_RX.push([/^Yeni lig: (.+)! Ödül \+(\S+) altın, \+(\S+) petrol$/, (m, a, b, c) => `New league: ${EN[a] || a}! Reward +${b} gold, +${c} oil`]); EN['Son orduyu yeniden eğit'] = 'Retrain last army'; EN['Petrol ya da ordu yeri yetmiyor'] = 'Not enough oil or army space'; EN_RX.push([/^(\d+) asker sıraya girdi$/, (m, a) => `${a} troops queued`]); EN_RX.push([/^Asker: (\d+) gönderildi, (\d+) kaybedildi$/, (m, a, b) => `Troops: ${a} sent, ${b} lost`], [/^Yıkılan bina: (\S+) · Süre: (\S+)$/, (m, a, b) => `Buildings destroyed: ${a} · Time: ${b}`], [/^En çok kullanılan: (.+) ×(\d+)$/, (m, a, b) => `Most used: ${EN[a] || a} ×${b}`]); Object.assign(EN, { 'Kare hızı': 'Frame rate', 'FPS sayacı': 'FPS counter' }); Object.assign(EN, { 'Sonraki çağ:': 'Next era:', 'Yükseltince çit ve zemin bu temaya geçer. Diğer binalar kendi seviyelerine göre değişir.': 'Upgrade and the fence and ground switch to this theme. Other buildings change with their own level.' }); EN_RX.push([/^Çağ: (.+)$/, (m, a) => 'Era: ' + (EN[a] || a)]); Object.assign(EN, { 'Sahra kampı': 'Field camp', 'Ahşap baraka': 'Wooden barracks', 'Kum torbalı karakol': 'Sandbag outpost', 'Tuğla kışla': 'Brick barracks', 'Beton sığınak': 'Concrete bunker', 'Çelik kale': 'Steel fortress', 'Teknoloji üssü': 'Tech base', 'Elit karargâh': 'Elite headquarters', 'Yeni tema': 'New theme', 'Tema': 'Theme' }); EN_RX.push([/^Yeni tema: (.+)! \(Komuta merkezi (\d+)\)$/, (m, a, b) => 'New theme: ' + (EN[a] || a) + '! (Command center ' + b + ')']); Object.assign(EN, { 'Savunma kayıtları': 'Defense log', 'Yağmaladı': 'Looted', 'Püskürtüldü': 'Repelled', 'İntikam': 'Revenge', 'az önce': 'just now' }); EN_RX.push([/^(\d+) dk önce$/, '$1 min ago'], [/^(\d+) sa önce$/, '$1 h ago'], [/^(\d+) gün önce$/, '$1 d ago']); EN['Müzik'] = 'Music'; Object.assign(EN, { 'Günlük görevler': 'Daily missions', 'Bugün 3 saldırı yap': 'Attack 3 times today', '2 saldırı kazan': 'Win 2 attacks', '1.000 kaynak topla': 'Collect 1,000 resources', '10 asker eğit': 'Train 10 troops', '3 bina kur': 'Build 3 buildings', '1 kez 3 yıldız al': 'Get a 3-star win', 'Al': 'Claim', 'petrol': 'oil' }); EN['Ana ekrana ekle'] = 'Add to home screen'; EN['Ekle'] = 'Add'; Object.assign(EN, { 'Tekrar hoş geldin!': 'Welcome back!', 'Bu sürede:': 'Meanwhile:', 'yoktun.': 'away.', 'Hepsini topla': 'Collect all', 'asker': 'troops', 'sa': 'h' }); Object.assign(EN, { 'Komutan adın': 'Your commander name', 'Üssünün adı': 'Your base name', 'Kayıt': 'Save', 'Dışa aktar': 'Export', 'İçe aktar': 'Import', 'Kopyala': 'Copy', 'Kaydı yükle': 'Load save', 'Kod geçersiz.': 'Invalid code.', 'Kodu buraya yapıştır': 'Paste the code here', 'Kod kopyalandı.': 'Code copied.', 'Kod kopyalandı. Yeni cihazda İçe aktar ile yapıştır.': 'Code copied. Paste it with Import on the new device.', 'Kayıt bu tarayıcıda kalıcı değil. Ayarlar > Kaydı dışa aktar ile yedek al.': 'Saves are not permanent in this browser. Back up with Settings > Export.', 'Üssüm': 'My base', 'Komutan': 'Commander' }); EN['60 FPS sınırı'] = '60 FPS limit'; EN['Hava desteği'] = 'Air strike'; EN['Bombalanacak yere dokun.'] = 'Tap where to bomb.'; EN['Can'] = 'HP'; EN['sn'] = 's'; EN['dk'] = 'min'; EN['Yolu kapatır.'] = 'Blocks the path.';
 // dükkân açıklamaların ilk cümlesini kullanır: ilk cümleler de sözlükte olsun
 for (const [k, v] of Object.entries({ ...EN })) { const a = k.split(/(?<=\.) /), b = v.split(/(?<=\.) /); if (a.length > 1 && a.length === b.length && !EN[a[0]]) EN[a[0]] = b[0]; }
@@ -1191,6 +1197,7 @@ function openSettings() {
     row('FPS sayacı', tog('stFpsC', PREF.fpsShow)) +
     row('Grafik', `<div class="seg">${[['oto', 'Otomatik'], ['dus', 'Düşük'], ['yuk', 'Yüksek']].map(([k, v]) => `<button class="x${PREF.gfx === k ? ' on' : ''}" data-g="${k}">${v}</button>`).join('')}</div>`) +
     (document.fullscreenEnabled ? row('Tam ekran', tog('stFs', !!document.fullscreenElement)) : '') +
+    (TEST ? row('Test modu (sınırsız)', '<button class="red" id="stTest">Kapat</button>') : '') +
     row('Dil', `<div class="seg">${[['tr', 'Türkçe'], ['en', 'English']].map(([k, v]) => `<button class="x${LANG === k ? ' on' : ''}" data-l="${k}">${v}</button>`).join('')}</div>`) +
     `<input id="stName" class="nm" maxlength="16" placeholder="Komutan adın"><input id="stBase" class="nm" maxlength="20" placeholder="Üssünün adı">` +
     row('Kayıt', '<div class="seg"><button class="x" id="stExp">Dışa aktar</button><button class="x" id="stImp">İçe aktar</button></div>') + '<div id="stSv"></div>' +
@@ -1198,6 +1205,7 @@ function openSettings() {
   $('stSnd').onclick = () => { muted = !muted; savePref(); openSettings(); sfx('click'); };
   if ($('stInst')) $('stInst').onclick = async () => { installEv.prompt(); try { await installEv.userChoice; } catch (e) {} installEv = null; openSettings(); };
   document.querySelectorAll('[data-hz]').forEach(b => b.onclick = () => { PREF.hz = +b.dataset.hz; nextT = 0; savePref(); openSettings(); });
+  if ($('stTest')) $('stTest').onclick = () => { try { localStorage.removeItem('testmod'); } catch (e) {} location.href = location.pathname; };
   $('stFpsC').onclick = () => { PREF.fpsShow = !PREF.fpsShow; savePref(); fpsEl.style.display = PREF.fpsShow ? 'block' : 'none'; openSettings(); };
   $('stMus').onclick = () => { PREF.music = !PREF.music; savePref(); openSettings(); };
   $('stVib').onclick = () => { PREF.vib = !PREF.vib; savePref(); buzz(30); openSettings(); };
@@ -1211,7 +1219,7 @@ function openSettings() {
     $('svC').onclick = async () => { try { await navigator.clipboard.writeText($('svT').value); tip('Kod kopyalandı. Yeni cihazda İçe aktar ile yapıştır.'); } catch (e) { $('svT').select(); document.execCommand('copy'); tip('Kod kopyalandı.'); } }; };
   $('stImp').onclick = () => { $('stSv').innerHTML = '<textarea class="sv" id="svT" placeholder="Kodu buraya yapıştır"></textarea><button class="go" id="svL" style="width:100%">Kaydı yükle</button>';
     $('svL').onclick = () => { if (importCode($('svT').value)) location.reload(); else tip('Kod geçersiz.'); }; };
-  $('stReset').onclick = () => { const b = $('stReset'); if (b.dataset.sure) { localStorage.removeItem('us3'); S = fresh(); S.t = Date.now(); if (cloudDoc) cloudDoc.set({ s: JSON.stringify(S), t: S.t }).finally(() => location.reload()); else location.reload(); } else { b.dataset.sure = 1; b.textContent = 'Emin misin? Tekrar bas'; } };
+  $('stReset').onclick = () => { const b = $('stReset'); if (b.dataset.sure) { localStorage.removeItem(SKEY); S = fresh(); S.t = Date.now(); if (cloudDoc) cloudDoc.set({ s: JSON.stringify(S), t: S.t }).finally(() => location.reload()); else location.reload(); } else { b.dataset.sure = 1; b.textContent = 'Emin misin? Tekrar bas'; } };
 }
 $('muteBtn').onclick = () => { sfx('click'); openSettings(); };
 const lastS = {};
@@ -1394,17 +1402,19 @@ const ICON = r => `<span class="ic ${r} s"></span>`;
 const fullWarned = {};
 setInterval(() => { const left = (S.shield || 0) - Date.now(), p = $('shpill'); p.style.display = left > 0 && !W ? '' : 'none'; if (left > 0) $('sht').textContent = Math.floor(left / 60000) + ':' + String(Math.floor(left / 1000) % 60).padStart(2, '0'); }, 1000);
 function hud() {
+  if (TEST) { S.g = S.f = 1e12; const e = $('testB'); if (e && e.style.display !== 'block') e.style.display = 'block'; }
   const gc = cap('g'), fc = cap('f');
   $('gold').textContent = fmt(S.g); $('gcap').textContent = fmt(gc); $('gfill').style.width = Math.min(100, S.g / gc * 100) + '%';
   $('fuel').textContent = fmt(S.f); $('fcap').textContent = fmt(fc); $('ffill').style.width = Math.min(100, S.f / fc * 100) + '%';
   for (const [r, c, pill, nm, hint] of [['g', gc, 'gpill', 'Altın', 'Kasa'], ['f', fc, 'fpill', 'Petrol', 'Petrol tankı']]) {
-    const full = S[r] >= c - 0.5; $(pill).classList.toggle('full', full);
+    const full = !TEST && S[r] >= c - 0.5; $(pill).classList.toggle('full', full);
     if (full && !fullWarned[r] && !W) { fullWarned[r] = true; tip(`${nm} deposu dolu! ${hint} kur ya da yükselt.`); }
     if (!full && S[r] < c * 0.9) fullWarned[r] = false;
   }
   $('trophy').textContent = S.tr; $('wrk').textContent = `${workers() - busy()}/${workers()}`;
   const n = Object.values(S.army).reduce((a, b) => a + b, 0);
   $('army').textContent = `${armyUsed() - S.q.reduce((a, k) => a + UNITS[k].space, 0)}/${armyCapOf(S.b)}` + (S.q.length ? ` +${S.q.length}` : '');
+  if (TEST) { $('gold').textContent = $('fuel').textContent = '∞'; $('gcap').textContent = $('fcap').textContent = ''; $('gfill').style.width = $('ffill').style.width = '100%'; }
   if (sel && $('sheet').classList.contains('on')) sheet(sel, true); else if (sel && $('abar').classList.contains('on')) abar(sel, true);
   if ($('shop').classList.contains('on')) shop(true);
 }
@@ -1413,7 +1423,9 @@ function homeLabels() {
   for (const b of S.b) {
     const g = home.objs.get(b.id); if (!g) continue;
     const d = home.lbl.get(b.id);
-    if (d) { const [sx, sy] = toScreen(g.position.x, LH[b.k] * g.scale.y, g.position.z); LBQ.push({ d, sx, sy, sel: sel === b || !!b.up });
+    if (d && !b.up) { if (d.style.display !== 'none') d.style.display = 'none'; } // ad etiketi yalnız inşaat sürerken (Utku): adı dokununca alttaki çubuk gösterir
+    else if (d && P && P.b === b) { /* taşınıyor */ }
+    else if (d) { if (d.style.display === 'none') { d.style.display = ''; d._w = 0; } const [sx, sy] = toScreen(g.position.x, LH[b.k] * g.scale.y, g.position.z); LBQ.push({ d, sx, sy, sel: sel === b || !!b.up });
       const want = b.up ? `🔨 ${fmtT(left(b))}` : `${T[b.k].ad} · ${b.lv}`; if (d.textContent !== want) { d.textContent = want; d._w = 0; d.classList.toggle('bld', !!b.up); } }
     if (T[b.k].prod) {
       const show = b.st >= Math.max(5, prodCap(b) * 0.04) && g.visible;
@@ -1494,7 +1506,7 @@ function sheet(b, soft) {
   row.append(btn('Kapat', 'x', closeSheet));
   $('sheet').classList.add('on'); $('shop').classList.remove('on');
 }
-function closeSheet() { sel = null; $('sheet').classList.remove('on'); abHide(); }
+function closeSheet() { sel = null; $('sheet').classList.remove('on'); $('upc').classList.remove('on'); abHide(); }
 // bina seçimi: altta ad + yuvarlak işlem düğmeleri (CoC tarzı). Tam panel yalnız düğmeden açılır.
 let abSig = '', abRow = null, abConfirm = 0;
 function abHide() { $('abar').classList.remove('on'); document.body.classList.remove('bsel'); abRow = null; abSig = ''; if (!EM) emPad(null); }
@@ -1507,6 +1519,25 @@ function cancelUp(b) { const t = T[b.k]; if (!b.up) return;
   save(); hud(); sfx('click'); }
 function rowUpgrade() { const t = T.duvar; let n = 0; for (const w of [...abRow].sort((a, b) => a.lv - b.lv)) { if (w.up || w.lv >= maxLvOf(w) || S[t.r] < upCost(w)) continue; const sec = upSec(w); if (sec && !freeWorker()) break; sel = w; const lv = w.lv; upgrade(); if (w.lv > lv || w.up) n++; }
   sel = abRow[0]; tip(n ? `${n} duvar yükseltildi.` : 'Yeterli kaynak yok.'); abar(abRow[0]); }
+function upDiffs(b) { const t = T[b.k], nb = { ...b, lv: b.lv + 1, up: null }, L = [];
+  const f = (lbl, fn, fm = fmt, unit = '') => { const c = fn(b), n = fn(nb); if (Math.abs(n - c) < 0.01) return; L.push(`${lbl}: ${fm(c)}${unit} → <b>${fm(n)}${unit}</b> <span style="color:#2f8a2a">+${fm(n - c)}${unit}</span>`); };
+  f('Can', hpOf);
+  if (t.prod) { f(t.prod.r === 'g' ? 'Altın üretimi' : 'Petrol üretimi', x => prodRate(x) * 3600, fmt, '/sa'); f('Birikim', prodCap); }
+  if (t.store) for (const r in t.store) f(r === 'g' ? 'Altın kapasitesi' : 'Petrol kapasitesi', x => storeCap(x, r));
+  if (t.def) f('Hasar', x => { const d = defStat(x); return d.dmg / d.rate; }, v => String(Math.round(v)), '/sn');
+  if (t.mine) f('Patlama hasarı', x => t.mine.dmg * lvMul(x.lv), v => String(Math.round(v)));
+  if (b.k === 'kisla' || b.k === 'kamp') f('Ordu yeri', x => armyCapOf(S.b.map(y => y === b ? x : y)), v => String(Math.round(v)));
+  if (b.k !== 'hq' && b.lv < 8) L.push(`Görünüm: ${ERA_AD[b.lv - 1]} → <b>${ERA_AD[b.lv]}</b>`);
+  if (b.k === 'hq' && b.lv < 8) L.push(`Çağ: ${HQ_TH[b.lv - 1].ad} → <b>${HQ_TH[b.lv].ad}</b>`, 'Yeni binalar ve bütün binalar için bir seviye daha açılır');
+  return L; }
+function upCard(b) { const row = abRow && abRow.includes(b) ? abRow.filter(w => !w.up && w.lv < maxLvOf(w)) : null, t = T[b.k];
+  let L, cost, sec, title, go;
+  if (row) { cost = row.reduce((a, w) => a + upCost(w), 0); sec = 0; title = `Duvar ×${row.length} → Seviye ${Math.min(...row.map(w => w.lv)) + 1}`; L = upDiffs(row[0]).map(x => x + ' (her biri)'); go = () => rowUpgrade(); }
+  else { cost = upCost(b); sec = upSec(b); title = `${t.ad} → Seviye ${b.lv + 1}`; L = upDiffs(b); go = () => { upgrade(); refreshSel(b); }; }
+  $('ucT').textContent = title; $('ucL').innerHTML = L.map(x => `<div>${x}</div>`).join('') + `<div style="margin-top:6px">Fiyat: ${ICON(row ? 'g' : t.r)}${fmt(cost)}${sec ? ` · Süre: ${fmtT(sec)}` : ' · Anında'}</div>`;
+  const B = $('ucB'); B.innerHTML = ''; const close = () => { $('upc').classList.remove('on'); if (sel === b) abar(b); };
+  B.append(btn('Vazgeç', 'x', close), btn(`Yükselt ${ICON(row ? 'g' : t.r)}${fmt(cost)}`, 'go', () => { $('upc').classList.remove('on'); go(); }, S[row ? 'g' : t.r] < cost || (sec && !freeWorker())));
+  $('abar').classList.remove('on'); $('upc').classList.add('on'); }
 function abar(b, soft) {
   if (W || EM) return; sel = b; const t = T[b.k], full = b.lv >= maxLvOf(b), cost = upCost(b), row = abRow && abRow.includes(b) ? abRow : null;
   const rowCost = row ? row.filter(w => !w.up && w.lv < maxLvOf(w)).reduce((a, w) => a + upCost(w), 0) : 0;
@@ -1519,8 +1550,8 @@ function abar(b, soft) {
   if (b.up) {
     add('⏩', 'Hızlandır', () => { rush(b); refreshSel(b); }, 'yel', S.g < rushCost(b), `${ICON('g')}${fmt(rushCost(b))}`);
     add('✖️', abConfirm ? 'Emin misin?' : 'İptal', () => { if (!abConfirm) { abConfirm = 1; abar(b); setTimeout(() => { abConfirm = 0; if (sel === b) abar(b, true); }, 3000); } else { abConfirm = 0; cancelUp(b); } }, 'red', false, `🔨 ${fmtT(left(b))}`);
-  } else if (row) add('⬆️', 'Yükselt', rowUpgrade, 'go', !rowCost || S.g < Math.min(...row.filter(w => w.lv < maxLvOf(w)).map(upCost)), rowCost ? `${ICON('g')}${fmt(rowCost)}` : 'Dolu');
-  else { const sec = upSec(b); add('⬆️', full ? 'Dolu' : 'Yükselt', () => { upgrade(); refreshSel(b); }, 'go', full || S[t.r] < cost || (sec && !freeWorker()), full ? '' : `${ICON(t.r)}${fmt(cost)}${sec ? ' · ' + fmtT(sec) : ''}`); }
+  } else if (row) add('⬆️', 'Yükselt', () => upCard(b), 'go', !rowCost || S.g < Math.min(...row.filter(w => w.lv < maxLvOf(w)).map(upCost)), rowCost ? `${ICON('g')}${fmt(rowCost)}` : 'Dolu');
+  else { const sec = upSec(b); add('⬆️', full ? 'Dolu' : 'Yükselt', () => upCard(b), 'go', full || S[t.r] < cost || (sec && !freeWorker()), full ? '' : `${ICON(t.r)}${fmt(cost)}${sec ? ' · ' + fmtT(sec) : ''}`); }
   if (t.prod && !b.up) add(t.prod.r === 'g' ? '🪙' : '🛢️', 'Topla', () => { collect(b); abar(b); }, 'yel', (b.st || 0) < 1);
   const sp = { kisla: ['🎖️', 'Eğit'], kamp: ['⛺', 'Ordu'], garaj: ['🚙', 'Araç'], hq: ['🏛️', 'Çağ'] }[b.k]; if (sp) add(sp[0], sp[1], () => sheet(b), 'yel');
   if (b.k === 'duvar' && !row) add('↔️', 'Satır seç', () => { abRow = wallRow(b); abar(b); });
@@ -2470,7 +2501,7 @@ function tick(dt, noRender) {
   // üretim + eğitim (savaştayken de sürer)
   for (const b of S.b) if (T[b.k].prod) b.st = Math.min(prodCap(b), (b.st || 0) + prodRate(b) * dt);
   buildT += dt; if (buildT > 0.25) { buildT = 0; checkBuilds(); }
-  if (S.q.length) { S.qt += dt; if (S.qt >= UNITS[S.q[0]].time) { S.qt = 0; const k = S.q.shift(); S.army[k] = (S.army[k] || 0) + 1; if (!W) { syncWalkers(); const kb = S.b.find(b => b.k === 'kisla'); if (kb) { const g = home.objs.get(kb.id); floatAt(g.position.x, 2.6, g.position.z, '+1 ' + UNITS[k].ad); } } } }
+  if (S.q.length) { S.qt += TEST ? 1e9 : dt; if (S.qt >= UNITS[S.q[0]].time) { S.qt = 0; const k = S.q.shift(); S.army[k] = (S.army[k] || 0) + 1; if (!W) { syncWalkers(); const kb = S.b.find(b => b.k === 'kisla'); if (kb) { const g = home.objs.get(kb.id); floatAt(g.position.x, 2.6, g.position.z, '+1 ' + UNITS[k].ad); } } } }
   if (acc > 0.2) { acc = 0; if (!W) hud(); else warHud(); }
   if (saveAcc > 5) { saveAcc = 0; if (!W) save(); }
   // basılı tutunca peş peşe bırak
