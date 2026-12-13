@@ -958,6 +958,7 @@ function lvDeco(g, b, enemy) {
   flag(e, -e); if (b.lv >= 7) flag(-e, e);
   if (b.lv >= 5) { const r = mesh(new THREE.TorusGeometry(sz * 0.5 - 0.08, 0.035, 4, 4), gold, 0, 0.05, 0, g); r.rotation.set(Math.PI / 2, 0, Math.PI / 4); r.scale.set(1.41, 1.41, 1); }
 }
+const LH = { tuzak: 0.4, isci: 1.6, ucak: 1.8, tel: 0.6, kamp: 1.4, garaj: 2.3, hq: 4.9, maden: 1.9, pompa: 2.6, kasa: 2.4, tank: 2.8, mg: 1.3, kule: 4.1, havan: 1.9, kisla: 2.6, duvar: 1.2, mayin: 0.5 };
 class Base {
   constructor(bs, island, enemy, noLbl) { this.era = baseEra(bs); if (island.userData.fence) { eraSkin(island.userData.fence, this.era); if (island.userData.ground) island.remove(island.userData.ground); island.userData.ground = eraGround(island, [0, 0, GW, GD], this.era); } this.noLbl = noLbl; this.bs = bs; this.island = island; this.enemy = enemy; this.g = new THREE.Group(); island.add(this.g); this.objs = new Map(); this.lbl = new Map(); this.links = new THREE.Group(); this.g.add(this.links); bs.forEach(b => this.spawn(b, false)); this.relink(); }
   spawn(b, pop = true) {
@@ -1380,7 +1381,6 @@ syncWalkers();
 // =====================================================================
 const v3 = new THREE.Vector3();
 function toScreen(x, y, z) { v3.set(x, y, z).project(cam); return [(v3.x + 1) / 2 * innerWidth, (1 - v3.y) / 2 * innerHeight]; }
-const LH = { tuzak: 0.4, isci: 1.6, ucak: 1.8, tel: 0.6, kamp: 1.4, garaj: 2.3, hq: 4.9, maden: 1.9, pompa: 2.6, kasa: 2.4, tank: 2.8, mg: 1.3, kule: 4.1, havan: 1.9, kisla: 2.6, duvar: 1.2, mayin: 0.5 };
 function confetti() {
   if (reduce) return; const cols = ['#ffc83d', '#6cc24a', '#4aa3e0', '#e0483a', '#ffffff', '#f2a33a'];
   for (let i = 0; i < 70; i++) { const d = document.createElement('div'); d.className = 'confetti'; d.style.left = rnd(0, innerWidth) + 'px'; d.style.background = cols[i % cols.length]; document.body.appendChild(d);
