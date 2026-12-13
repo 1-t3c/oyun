@@ -2,6 +2,7 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="ikon-192.png"><meta name="theme-color" content="#2f3a20"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Askerî üs prototipi</title>
 <meta name="claude:search" content="Bir askerî üs kurma ve saldırı oyununun oynanabilir prototipi. Oyuncu izometrik 3D adasında altın madeni, petrol kuyusu, kasa, makineli tüfek yuvası, havan ve mayın kurar, kışlada asker eğitir ve yapay düşman üslerine saldırıp yıldız, ganimet ve kupa kazanır. Parlak çizgi film tarzı. Strateji, base builder, kule savunma türünde bir oyun.">
@@ -355,6 +356,9 @@ function testLocal() { try { localStorage.setItem('_t', '1'); const ok = localSt
 addEventListener('visibilitychange', () => { if (document.hidden) { save(); cloudPush(true); } });
 addEventListener('pagehide', () => { save(); cloudPush(true); });
 setTimeout(cloudInit, 0);
+// sitede (GitHub Pages) ana ekrana eklenebilir uygulama + çevrimdışı oynama
+if ('serviceWorker' in navigator && location.protocol === 'https:' && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});
+let installEv = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; });
 // dışa/içe aktarma kodu (cihaz değişince taşımak için)
 const exportCode = () => 'US3:' + btoa(unescape(encodeURIComponent(JSON.stringify(S))));
 function importCode(code) { try { const j = JSON.parse(decodeURIComponent(escape(atob(code.trim().replace(/^US3:/, ''))))); if (!j || j.v !== 3 || !Array.isArray(j.b)) return false; j.t = Date.now(); S = j; save(); cloudPush(true); return true; } catch (e) { return false; } }
@@ -889,7 +893,7 @@ const EN = {
   'Kum Kalesi': 'Sand Fort', 'Sis Burnu': 'Fog Cape', 'Taş Geçit': 'Stone Pass', 'Kurt Ormanı': 'Wolf Forest', 'Çelik Koy': 'Steel Cove',
   'Demir Kartallar': 'Iron Eagles', 'Çelik Yumruk': 'Steel Fist', 'Mavi Dalga': 'Blue Wave', 'Kum Fırtınası': 'Sandstorm', 'Gece Bekçileri': 'Night Watch', 'Volkan Taburu': 'Volcano Battalion',
 };
-EN['Taşı'] = 'Move'; Object.assign(EN, { 'Tekrar hoş geldin!': 'Welcome back!', 'Bu sürede:': 'Meanwhile:', 'yoktun.': 'away.', 'Hepsini topla': 'Collect all', 'asker': 'troops', 'sa': 'h' }); Object.assign(EN, { 'Komutan adın': 'Your commander name', 'Üssünün adı': 'Your base name', 'Kayıt': 'Save', 'Dışa aktar': 'Export', 'İçe aktar': 'Import', 'Kopyala': 'Copy', 'Kaydı yükle': 'Load save', 'Kod geçersiz.': 'Invalid code.', 'Kodu buraya yapıştır': 'Paste the code here', 'Kod kopyalandı.': 'Code copied.', 'Kod kopyalandı. Yeni cihazda İçe aktar ile yapıştır.': 'Code copied. Paste it with Import on the new device.', 'Kayıt bu tarayıcıda kalıcı değil. Ayarlar > Kaydı dışa aktar ile yedek al.': 'Saves are not permanent in this browser. Back up with Settings > Export.', 'Üssüm': 'My base', 'Komutan': 'Commander' }); EN['60 FPS sınırı'] = '60 FPS limit'; EN['Hava desteği'] = 'Air strike'; EN['Bombalanacak yere dokun.'] = 'Tap where to bomb.'; EN['Can'] = 'HP'; EN['sn'] = 's'; EN['dk'] = 'min'; EN['Yolu kapatır.'] = 'Blocks the path.';
+EN['Taşı'] = 'Move'; EN['Ana ekrana ekle'] = 'Add to home screen'; EN['Ekle'] = 'Add'; Object.assign(EN, { 'Tekrar hoş geldin!': 'Welcome back!', 'Bu sürede:': 'Meanwhile:', 'yoktun.': 'away.', 'Hepsini topla': 'Collect all', 'asker': 'troops', 'sa': 'h' }); Object.assign(EN, { 'Komutan adın': 'Your commander name', 'Üssünün adı': 'Your base name', 'Kayıt': 'Save', 'Dışa aktar': 'Export', 'İçe aktar': 'Import', 'Kopyala': 'Copy', 'Kaydı yükle': 'Load save', 'Kod geçersiz.': 'Invalid code.', 'Kodu buraya yapıştır': 'Paste the code here', 'Kod kopyalandı.': 'Code copied.', 'Kod kopyalandı. Yeni cihazda İçe aktar ile yapıştır.': 'Code copied. Paste it with Import on the new device.', 'Kayıt bu tarayıcıda kalıcı değil. Ayarlar > Kaydı dışa aktar ile yedek al.': 'Saves are not permanent in this browser. Back up with Settings > Export.', 'Üssüm': 'My base', 'Komutan': 'Commander' }); EN['60 FPS sınırı'] = '60 FPS limit'; EN['Hava desteği'] = 'Air strike'; EN['Bombalanacak yere dokun.'] = 'Tap where to bomb.'; EN['Can'] = 'HP'; EN['sn'] = 's'; EN['dk'] = 'min'; EN['Yolu kapatır.'] = 'Blocks the path.';
 // dükkân açıklamaların ilk cümlesini kullanır: ilk cümleler de sözlükte olsun
 for (const [k, v] of Object.entries({ ...EN })) { const a = k.split(/(?<=\.) /), b = v.split(/(?<=\.) /); if (a.length > 1 && a.length === b.length && !EN[a[0]]) EN[a[0]] = b[0]; }
 let LANG = PREF.lang || ((navigator.language || 'tr').toLowerCase().startsWith('tr') ? 'tr' : 'en');
@@ -921,6 +925,7 @@ function openSettings() {
   const row = (lbl, html) => `<div class="set"><span>${lbl}</span>${html}</div>`;
   const tog = (id, on) => `<button class="${on ? 'go' : 'x'}" id="${id}">${on ? 'Açık' : 'Kapalı'}</button>`;
   info('Ayarlar', row('Ses', tog('stSnd', !muted)) + row('Titreşim', tog('stVib', PREF.vib)) +
+    (installEv ? row('Ana ekrana ekle', '<button class="go" id="stInst">Ekle</button>') : '') +
     row('60 FPS sınırı', tog('stFps', PREF.fps60)) +
     row('Grafik', `<div class="seg">${[['oto', 'Otomatik'], ['dus', 'Düşük'], ['yuk', 'Yüksek']].map(([k, v]) => `<button class="x${PREF.gfx === k ? ' on' : ''}" data-g="${k}">${v}</button>`).join('')}</div>`) +
     (document.fullscreenEnabled ? row('Tam ekran', tog('stFs', !!document.fullscreenElement)) : '') +
@@ -929,6 +934,7 @@ function openSettings() {
     row('Kayıt', '<div class="seg"><button class="x" id="stExp">Dışa aktar</button><button class="x" id="stImp">İçe aktar</button></div>') + '<div id="stSv"></div>' +
     row('Oyunu baştan başlat', '<button class="red" id="stReset">Sıfırla</button>') + '<div class="draft" style="text-align:center">Kayıt bu cihazda tutulur.</div>');
   $('stSnd').onclick = () => { muted = !muted; savePref(); openSettings(); sfx('click'); };
+  if ($('stInst')) $('stInst').onclick = async () => { installEv.prompt(); try { await installEv.userChoice; } catch (e) {} installEv = null; openSettings(); };
   $('stFps').onclick = () => { PREF.fps60 = !PREF.fps60; savePref(); openSettings(); };
   $('stVib').onclick = () => { PREF.vib = !PREF.vib; savePref(); buzz(30); openSettings(); };
   document.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { if (b.dataset.l === LANG) return; PREF.lang = b.dataset.l; savePref(); location.reload(); });
