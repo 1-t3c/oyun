@@ -756,7 +756,26 @@ function ambient() {
 setInterval(() => { if (!AC || !gestured) return; ambient(); if (waveGain) waveGain.gain.setTargetAtTime(muted || document.hidden ? 0 : W ? 0.25 : 0.6, AC.currentTime, 0.8); if (!W && !muted && Math.random() < 0.08) sfx('gull'); }, 2000);
 addEventListener('pointerdown', () => { gestured = true; }, { capture: true }); try { muted = localStorage.getItem('sessiz') === '1'; } catch (e) {}
 // ayarlar: ses, titreşim, grafik, tam ekran, sıfırla
-let PREF = { vib: true, gfx: 'oto', fps60: matchMedia('(pointer:coarse)').matches }; try { Object.assign(PREF, JSON.parse(localStorage.getItem('ayar') || '{}')); } catch (e) {}
+let PREF = { vib: true, gfx: 'oto', fps60: matchMedia('(pointer:coarse)').matches, music: true }; try { Object.assign(PREF, JSON.parse(localStorage.getItem('ayar') || '{}')); } catch (e) {}
+// müzik: sentezlenmiş, sakin pentatonik ezgi; savaşta davul eklenir. Ayarlar'dan kapatılır.
+let musGain = null, musT = 0, musStep = 0;
+const MUS_CH = [[220, 261.6, 329.6], [196, 246.9, 293.7], [174.6, 220, 261.6], [196, 246.9, 329.6]], MUS_MEL = [659.3, 587.3, 523.3, 440, 392, 440, 523.3, 587.3];
+function musNote(f, t, d, type, v) { const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.04); g.gain.exponentialRampToValueAtTime(0.0008, t + d); o.connect(g).connect(musGain); o.start(t); o.stop(t + d + 0.05); }
+function musTick() {
+  if (!AC || !gestured) return;
+  if (!musGain) { musGain = AC.createGain(); musGain.gain.value = 0; musGain.connect(AC.destination); musT = AC.currentTime + 0.2; }
+  const on = PREF.music && !muted && !document.hidden; musGain.gain.setTargetAtTime(on ? (W ? 0.09 : 0.07) : 0, AC.currentTime, 0.6);
+  if (!on) { musT = Math.max(musT, AC.currentTime + 0.1); return; }
+  const beat = W ? 0.32 : 0.5;
+  while (musT < AC.currentTime + 1.2) { // 1,2 sn ileriye nota dizer
+    const bar = Math.floor(musStep / 8) % 4, ch = MUS_CH[bar];
+    if (musStep % 8 === 0) for (const f of ch) musNote(f, musT, beat * 7.5, 'triangle', 0.18);
+    if (musStep % 2 === 0 || Math.random() < 0.3) musNote(MUS_MEL[(musStep * 3 + bar * 2) % 8] * (Math.random() < 0.15 ? 0.5 : 1), musT, beat * 1.6, 'sine', 0.22);
+    if (W && musStep % 2 === 0) musNote(70, musT, 0.18, 'sine', 0.5);
+    musT += beat; musStep++;
+  }
+}
+setInterval(musTick, 400);
 // ===================== DİL (TR/EN) =====================
 // Türkçe metin oyunun kaynağı; İngilizce seçilince ekrandaki her yazı bu sözlükle çevrilir.
 const EN_RX = [
@@ -893,7 +912,7 @@ const EN = {
   'Kum Kalesi': 'Sand Fort', 'Sis Burnu': 'Fog Cape', 'Taş Geçit': 'Stone Pass', 'Kurt Ormanı': 'Wolf Forest', 'Çelik Koy': 'Steel Cove',
   'Demir Kartallar': 'Iron Eagles', 'Çelik Yumruk': 'Steel Fist', 'Mavi Dalga': 'Blue Wave', 'Kum Fırtınası': 'Sandstorm', 'Gece Bekçileri': 'Night Watch', 'Volkan Taburu': 'Volcano Battalion',
 };
-EN['Taşı'] = 'Move'; Object.assign(EN, { 'Günlük görevler': 'Daily missions', 'Bugün 3 saldırı yap': 'Attack 3 times today', '2 saldırı kazan': 'Win 2 attacks', '1.000 kaynak topla': 'Collect 1,000 resources', '10 asker eğit': 'Train 10 troops', '3 bina kur': 'Build 3 buildings', '1 kez 3 yıldız al': 'Get a 3-star win', 'Al': 'Claim', 'petrol': 'oil' }); EN['Ana ekrana ekle'] = 'Add to home screen'; EN['Ekle'] = 'Add'; Object.assign(EN, { 'Tekrar hoş geldin!': 'Welcome back!', 'Bu sürede:': 'Meanwhile:', 'yoktun.': 'away.', 'Hepsini topla': 'Collect all', 'asker': 'troops', 'sa': 'h' }); Object.assign(EN, { 'Komutan adın': 'Your commander name', 'Üssünün adı': 'Your base name', 'Kayıt': 'Save', 'Dışa aktar': 'Export', 'İçe aktar': 'Import', 'Kopyala': 'Copy', 'Kaydı yükle': 'Load save', 'Kod geçersiz.': 'Invalid code.', 'Kodu buraya yapıştır': 'Paste the code here', 'Kod kopyalandı.': 'Code copied.', 'Kod kopyalandı. Yeni cihazda İçe aktar ile yapıştır.': 'Code copied. Paste it with Import on the new device.', 'Kayıt bu tarayıcıda kalıcı değil. Ayarlar > Kaydı dışa aktar ile yedek al.': 'Saves are not permanent in this browser. Back up with Settings > Export.', 'Üssüm': 'My base', 'Komutan': 'Commander' }); EN['60 FPS sınırı'] = '60 FPS limit'; EN['Hava desteği'] = 'Air strike'; EN['Bombalanacak yere dokun.'] = 'Tap where to bomb.'; EN['Can'] = 'HP'; EN['sn'] = 's'; EN['dk'] = 'min'; EN['Yolu kapatır.'] = 'Blocks the path.';
+EN['Taşı'] = 'Move'; EN['Müzik'] = 'Music'; Object.assign(EN, { 'Günlük görevler': 'Daily missions', 'Bugün 3 saldırı yap': 'Attack 3 times today', '2 saldırı kazan': 'Win 2 attacks', '1.000 kaynak topla': 'Collect 1,000 resources', '10 asker eğit': 'Train 10 troops', '3 bina kur': 'Build 3 buildings', '1 kez 3 yıldız al': 'Get a 3-star win', 'Al': 'Claim', 'petrol': 'oil' }); EN['Ana ekrana ekle'] = 'Add to home screen'; EN['Ekle'] = 'Add'; Object.assign(EN, { 'Tekrar hoş geldin!': 'Welcome back!', 'Bu sürede:': 'Meanwhile:', 'yoktun.': 'away.', 'Hepsini topla': 'Collect all', 'asker': 'troops', 'sa': 'h' }); Object.assign(EN, { 'Komutan adın': 'Your commander name', 'Üssünün adı': 'Your base name', 'Kayıt': 'Save', 'Dışa aktar': 'Export', 'İçe aktar': 'Import', 'Kopyala': 'Copy', 'Kaydı yükle': 'Load save', 'Kod geçersiz.': 'Invalid code.', 'Kodu buraya yapıştır': 'Paste the code here', 'Kod kopyalandı.': 'Code copied.', 'Kod kopyalandı. Yeni cihazda İçe aktar ile yapıştır.': 'Code copied. Paste it with Import on the new device.', 'Kayıt bu tarayıcıda kalıcı değil. Ayarlar > Kaydı dışa aktar ile yedek al.': 'Saves are not permanent in this browser. Back up with Settings > Export.', 'Üssüm': 'My base', 'Komutan': 'Commander' }); EN['60 FPS sınırı'] = '60 FPS limit'; EN['Hava desteği'] = 'Air strike'; EN['Bombalanacak yere dokun.'] = 'Tap where to bomb.'; EN['Can'] = 'HP'; EN['sn'] = 's'; EN['dk'] = 'min'; EN['Yolu kapatır.'] = 'Blocks the path.';
 // dükkân açıklamaların ilk cümlesini kullanır: ilk cümleler de sözlükte olsun
 for (const [k, v] of Object.entries({ ...EN })) { const a = k.split(/(?<=\.) /), b = v.split(/(?<=\.) /); if (a.length > 1 && a.length === b.length && !EN[a[0]]) EN[a[0]] = b[0]; }
 let LANG = PREF.lang || ((navigator.language || 'tr').toLowerCase().startsWith('tr') ? 'tr' : 'en');
@@ -924,7 +943,7 @@ function buzz(ms) { if (PREF.vib && gestured && navigator.vibrate) try { navigat
 function openSettings() {
   const row = (lbl, html) => `<div class="set"><span>${lbl}</span>${html}</div>`;
   const tog = (id, on) => `<button class="${on ? 'go' : 'x'}" id="${id}">${on ? 'Açık' : 'Kapalı'}</button>`;
-  info('Ayarlar', row('Ses', tog('stSnd', !muted)) + row('Titreşim', tog('stVib', PREF.vib)) +
+  info('Ayarlar', row('Ses', tog('stSnd', !muted)) + row('Müzik', tog('stMus', PREF.music)) + row('Titreşim', tog('stVib', PREF.vib)) +
     (installEv ? row('Ana ekrana ekle', '<button class="go" id="stInst">Ekle</button>') : '') +
     row('60 FPS sınırı', tog('stFps', PREF.fps60)) +
     row('Grafik', `<div class="seg">${[['oto', 'Otomatik'], ['dus', 'Düşük'], ['yuk', 'Yüksek']].map(([k, v]) => `<button class="x${PREF.gfx === k ? ' on' : ''}" data-g="${k}">${v}</button>`).join('')}</div>`) +
@@ -936,6 +955,7 @@ function openSettings() {
   $('stSnd').onclick = () => { muted = !muted; savePref(); openSettings(); sfx('click'); };
   if ($('stInst')) $('stInst').onclick = async () => { installEv.prompt(); try { await installEv.userChoice; } catch (e) {} installEv = null; openSettings(); };
   $('stFps').onclick = () => { PREF.fps60 = !PREF.fps60; savePref(); openSettings(); };
+  $('stMus').onclick = () => { PREF.music = !PREF.music; savePref(); openSettings(); };
   $('stVib').onclick = () => { PREF.vib = !PREF.vib; savePref(); buzz(30); openSettings(); };
   document.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { if (b.dataset.l === LANG) return; PREF.lang = b.dataset.l; savePref(); location.reload(); });
   document.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { PREF.gfx = b.dataset.g; savePref(); applyGfx(); openSettings(); });
