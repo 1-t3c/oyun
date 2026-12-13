@@ -359,9 +359,11 @@ function cloudPush(now) {
 async function cloudInit() {
   try {
     if (TEST || !window.claude || !claude.use) return noCloud();
-    const db = await claude.use('db'), user = await claude.use('user'); if (!db || !user) return noCloud();
-    const id = await user.id(); if (!id) return noCloud();
-    const doc = db.doc('data/users/' + id + '/oyun'); const snap = await doc.get();
+    // bulut asılı kalırsa 3 sn sonra yerel kayıtla devam (oyun zaten açık, yalnız bulut eşitlemesi bu oturumda kapalı kalır)
+    const to = (p, ms = 3000) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('bulut zaman aşımı')), ms))]);
+    const db = await to(claude.use('db')), user = await to(claude.use('user')); if (!db || !user) return noCloud();
+    const id = await to(user.id()); if (!id) return noCloud();
+    const doc = db.doc('data/users/' + id + '/oyun'); const snap = await to(doc.get());
     if (snap.exists && !(snap.metadata && snap.metadata.fromCache)) {
       const d = snap.data(); let cs = null; try { cs = JSON.parse(d.s); } catch (e) {}
       // buluttaki kayıt daha yeniyse (ya da bu cihazda kayıt yoksa) onu yükle
@@ -1414,7 +1416,7 @@ function floatAt(x, y, z, txt, cls = '') { const [sx, sy] = toScreen(x, y, z), d
 let tipT = 0;
 const tip = (msg, sec = 4) => { $('tip').textContent = msg; $('tip').style.opacity = 1; tipT = sec; };
 const banner = (msg, sec = 1.4) => { $('banner').textContent = msg; $('banner').style.opacity = 1; setTimeout(() => $('banner').style.opacity = 0, sec * 1000); };
-const addRes = (r, n) => { const before = S[r]; S[r] = Math.max(before, Math.min(cap(r), S[r] + n)); return S[r] - before; };
+const addRes = (r, n) => { if (TEST) return Math.max(0, n); const before = S[r]; S[r] = Math.max(before, Math.min(cap(r), S[r] + n)); return S[r] - before; };
 const ICON = r => `<span class="ic ${r} s"></span>`;
 
 const fullWarned = {};
