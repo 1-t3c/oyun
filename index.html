@@ -373,9 +373,10 @@ const fmtT = s => { s = Math.max(0, Math.ceil(s)); const h = Math.floor(s / 3600
 const left = b => (b.up.end - Date.now()) / 1000;
 const rushCost = b => Math.max(1, Math.ceil(left(b) / 3));
 // yokken üretim
-{ const away = Math.min((Date.now() - S.t) / 1000, 12 * 3600); for (const b of S.b) if (T[b.k].prod) b.st = Math.min(prodCap(b), (b.st || 0) + prodRate(b) * away);
+const AWAY = { sec: 0, g: 0, f: 0, tr: 0 };
+{ const away = Math.min((Date.now() - S.t) / 1000, 12 * 3600); AWAY.sec = S.t ? away : 0; for (const b of S.b) if (T[b.k].prod) { const st0 = b.st || 0; b.st = Math.min(prodCap(b), st0 + prodRate(b) * away); AWAY[T[b.k].prod.r] += b.st - st0; }
   // yokken eğitim
-  let tt = away + S.qt; while (S.q.length && tt >= UNITS[S.q[0]].time) { tt -= UNITS[S.q[0]].time; const k = S.q.shift(); S.army[k] = (S.army[k] || 0) + 1; } S.qt = S.q.length ? tt : 0; }
+  let tt = away + S.qt; while (S.q.length && tt >= UNITS[S.q[0]].time) { tt -= UNITS[S.q[0]].time; const k = S.q.shift(); S.army[k] = (S.army[k] || 0) + 1; AWAY.tr++; } S.qt = S.q.length ? tt : 0; }
 
 // =====================================================================
 // SAHNE
@@ -888,7 +889,7 @@ const EN = {
   'Kum Kalesi': 'Sand Fort', 'Sis Burnu': 'Fog Cape', 'Taş Geçit': 'Stone Pass', 'Kurt Ormanı': 'Wolf Forest', 'Çelik Koy': 'Steel Cove',
   'Demir Kartallar': 'Iron Eagles', 'Çelik Yumruk': 'Steel Fist', 'Mavi Dalga': 'Blue Wave', 'Kum Fırtınası': 'Sandstorm', 'Gece Bekçileri': 'Night Watch', 'Volkan Taburu': 'Volcano Battalion',
 };
-EN['Taşı'] = 'Move'; Object.assign(EN, { 'Komutan adın': 'Your commander name', 'Üssünün adı': 'Your base name', 'Kayıt': 'Save', 'Dışa aktar': 'Export', 'İçe aktar': 'Import', 'Kopyala': 'Copy', 'Kaydı yükle': 'Load save', 'Kod geçersiz.': 'Invalid code.', 'Kodu buraya yapıştır': 'Paste the code here', 'Kod kopyalandı.': 'Code copied.', 'Kod kopyalandı. Yeni cihazda İçe aktar ile yapıştır.': 'Code copied. Paste it with Import on the new device.', 'Kayıt bu tarayıcıda kalıcı değil. Ayarlar > Kaydı dışa aktar ile yedek al.': 'Saves are not permanent in this browser. Back up with Settings > Export.', 'Üssüm': 'My base', 'Komutan': 'Commander' }); EN['60 FPS sınırı'] = '60 FPS limit'; EN['Hava desteği'] = 'Air strike'; EN['Bombalanacak yere dokun.'] = 'Tap where to bomb.'; EN['Can'] = 'HP'; EN['sn'] = 's'; EN['dk'] = 'min'; EN['Yolu kapatır.'] = 'Blocks the path.';
+EN['Taşı'] = 'Move'; Object.assign(EN, { 'Tekrar hoş geldin!': 'Welcome back!', 'Bu sürede:': 'Meanwhile:', 'yoktun.': 'away.', 'Hepsini topla': 'Collect all', 'asker': 'troops', 'sa': 'h' }); Object.assign(EN, { 'Komutan adın': 'Your commander name', 'Üssünün adı': 'Your base name', 'Kayıt': 'Save', 'Dışa aktar': 'Export', 'İçe aktar': 'Import', 'Kopyala': 'Copy', 'Kaydı yükle': 'Load save', 'Kod geçersiz.': 'Invalid code.', 'Kodu buraya yapıştır': 'Paste the code here', 'Kod kopyalandı.': 'Code copied.', 'Kod kopyalandı. Yeni cihazda İçe aktar ile yapıştır.': 'Code copied. Paste it with Import on the new device.', 'Kayıt bu tarayıcıda kalıcı değil. Ayarlar > Kaydı dışa aktar ile yedek al.': 'Saves are not permanent in this browser. Back up with Settings > Export.', 'Üssüm': 'My base', 'Komutan': 'Commander' }); EN['60 FPS sınırı'] = '60 FPS limit'; EN['Hava desteği'] = 'Air strike'; EN['Bombalanacak yere dokun.'] = 'Tap where to bomb.'; EN['Can'] = 'HP'; EN['sn'] = 's'; EN['dk'] = 'min'; EN['Yolu kapatır.'] = 'Blocks the path.';
 // dükkân açıklamaların ilk cümlesini kullanır: ilk cümleler de sözlükte olsun
 for (const [k, v] of Object.entries({ ...EN })) { const a = k.split(/(?<=\.) /), b = v.split(/(?<=\.) /); if (a.length > 1 && a.length === b.length && !EN[a[0]]) EN[a[0]] = b[0]; }
 let LANG = PREF.lang || ((navigator.language || 'tr').toLowerCase().startsWith('tr') ? 'tr' : 'en');
@@ -2059,9 +2060,18 @@ function animIdle(u, t, id) {
   if (u.gun && u.gun.parent) u.gun.rotation.y = Math.sin(t * 0.5 + id * 1.7) * 1.3;
 }
 
-window.__oyun = { get S() { return S; }, get W() { return W; }, renderer, sun, scene, loop, doStrike, cellCenter, shop, startPlace, sheet, ok: () => $('pOk').click(), startWar, deploy, finishWar, goHome, collect, train, tick, startRaid, daylight: () => daylight() };
+window.__oyun = { get S() { return S; }, get W() { return W; }, renderer, sun, scene, loop, AWAY, exportCode, importCode, doStrike, cellCenter, shop, startPlace, sheet, ok: () => $('pOk').click(), startWar, deploy, finishWar, goHome, collect, train, tick, startRaid, daylight: () => daylight() };
 function showName() { $('bname').textContent = (S.base || 'Üssüm') + ' · ' + myName(); $('bname').style.display = W ? 'none' : ''; }
 showName();
+// geri dönüş özeti: yokken biriken kaynak ve eğitilen asker
+function collectAll() { let n = 0; for (const b of S.b) if (T[b.k].prod && !b.up && (b.st || 0) >= 1) { const r = T[b.k].prod.r, got = addRes(r, b.st); if (got >= 1) { b.st -= got; n += got; const g = home.objs.get(b.id); if (g) flyRes(r, g.position, 4); } } if (n) { sfx('coin'); buzz(20); ST().col = (ST().col || 0) + n; hud(); save(); } return n; }
+if (S.seen && AWAY.sec > 180 && (AWAY.g + AWAY.f >= 20 || AWAY.tr)) setTimeout(() => {
+  const h = Math.floor(AWAY.sec / 3600), m = Math.floor(AWAY.sec % 3600 / 60);
+  info('Tekrar hoş geldin!', `<p style="font:800 14px Nunito;margin:0 0 10px">${h ? h + ' sa ' : ''}${m} dk yoktun. Bu sürede:</p><div class="list" style="max-height:none;flex-direction:row;flex-wrap:wrap;gap:8px;justify-content:center">` +
+    (AWAY.g >= 1 ? `<span class="pill" style="position:static">${ICON('g')} +${fmt(AWAY.g)}</span>` : '') + (AWAY.f >= 1 ? `<span class="pill" style="position:static">${ICON('f')} +${fmt(AWAY.f)}</span>` : '') +
+    (AWAY.tr ? `<span class="pill" style="position:static">🪖 +${AWAY.tr} asker</span>` : '') + '</div>');
+  $('iOk').textContent = 'Hepsini topla'; $('iOk').onclick = () => { $('info').classList.remove('on'); collectAll(); };
+}, 900);
 hud(); $('load').remove();
 if (!S.seen) { $('welcome').classList.add('on'); }
 { let dTry = 0; const dI = setInterval(() => { if (++dTry > 60 || !dailyReady()) { clearInterval(dI); return; } if (!document.querySelector('.modal.on') && !W && !P && !$('shop').classList.contains('on')) { clearInterval(dI); openDaily(); } }, 2000); }
