@@ -385,12 +385,13 @@ const AWAY = { sec: 0, g: 0, f: 0, tr: 0 };
 // =====================================================================
 // SAHNE
 // =====================================================================
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const PHONE = matchMedia('(pointer:coarse)').matches;
+const renderer = new THREE.WebGLRenderer({ antialias: !PHONE, powerPreference: 'high-performance' }); // telefonda kenar yumuşatma kapalı (ekran kartı yükü)
+renderer.setPixelRatio(PHONE ? 1 : Math.min(devicePixelRatio, 2));
 let gfxLow = false, gfxLow2 = false, shAcc = 0;
 renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = PHONE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 document.body.prepend(renderer.domElement);
@@ -981,7 +982,8 @@ function ambient() {
 setInterval(() => { if (!AC || !gestured) return; ambient(); if (waveGain) waveGain.gain.setTargetAtTime(muted || document.hidden ? 0 : W ? 0.25 : 0.6, AC.currentTime, 0.8); if (!W && !muted && Math.random() < 0.08) sfx('gull'); }, 2000);
 addEventListener('pointerdown', () => { gestured = true; }, { capture: true }); try { muted = localStorage.getItem('sessiz') === '1'; } catch (e) {}
 // ayarlar: ses, titreşim, grafik, tam ekran, sıfırla
-let PREF = { vib: true, gfx: 'oto', fps60: matchMedia('(pointer:coarse)').matches, music: true }; try { Object.assign(PREF, JSON.parse(localStorage.getItem('ayar') || '{}')); } catch (e) {}
+let PREF = { vib: true, gfx: 'oto', fps60: PHONE, music: true, fpsShow: false }; try { Object.assign(PREF, JSON.parse(localStorage.getItem('ayar') || '{}')); } catch (e) {}
+if (!PREF.hz) PREF.hz = PREF.fps60 === false ? 120 : 60; // eski '60 FPS sınırı' ayarından taşıma
 // müzik: sentezlenmiş, sakin pentatonik ezgi; savaşta davul eklenir. Ayarlar'dan kapatılır.
 let musGain = null, musT = 0, musStep = 0;
 const MUS_CH = [[220, 261.6, 329.6], [196, 246.9, 293.7], [174.6, 220, 261.6], [196, 246.9, 329.6]], MUS_MEL = [659.3, 587.3, 523.3, 440, 392, 440, 523.3, 587.3];
@@ -1137,7 +1139,7 @@ const EN = {
   'Kum Kalesi': 'Sand Fort', 'Sis Burnu': 'Fog Cape', 'Taş Geçit': 'Stone Pass', 'Kurt Ormanı': 'Wolf Forest', 'Çelik Koy': 'Steel Cove',
   'Demir Kartallar': 'Iron Eagles', 'Çelik Yumruk': 'Steel Fist', 'Mavi Dalga': 'Blue Wave', 'Kum Fırtınası': 'Sandstorm', 'Gece Bekçileri': 'Night Watch', 'Volkan Taburu': 'Volcano Battalion',
 };
-EN['Taşı'] = 'Move'; Object.assign(EN, { 'Sonraki çağ:': 'Next era:', 'Yükseltince bütün üs bu temaya geçer: binalar, duvarlar, çit ve zemin.': 'Upgrade and your whole base switches to this theme: buildings, walls, fence and ground.' }); EN_RX.push([/^Çağ: (.+)$/, (m, a) => 'Era: ' + (EN[a] || a)]); Object.assign(EN, { 'Sahra kampı': 'Field camp', 'Ahşap baraka': 'Wooden barracks', 'Kum torbalı karakol': 'Sandbag outpost', 'Tuğla kışla': 'Brick barracks', 'Beton sığınak': 'Concrete bunker', 'Çelik kale': 'Steel fortress', 'Teknoloji üssü': 'Tech base', 'Elit karargâh': 'Elite headquarters', 'Yeni tema': 'New theme', 'Tema': 'Theme' }); EN_RX.push([/^Yeni tema: (.+)! \(Komuta merkezi (\d+)\)$/, (m, a, b) => 'New theme: ' + (EN[a] || a) + '! (Command center ' + b + ')']); Object.assign(EN, { 'Savunma kayıtları': 'Defense log', 'Yağmaladı': 'Looted', 'Püskürtüldü': 'Repelled', 'İntikam': 'Revenge', 'az önce': 'just now' }); EN_RX.push([/^(\d+) dk önce$/, '$1 min ago'], [/^(\d+) sa önce$/, '$1 h ago'], [/^(\d+) gün önce$/, '$1 d ago']); EN['Müzik'] = 'Music'; Object.assign(EN, { 'Günlük görevler': 'Daily missions', 'Bugün 3 saldırı yap': 'Attack 3 times today', '2 saldırı kazan': 'Win 2 attacks', '1.000 kaynak topla': 'Collect 1,000 resources', '10 asker eğit': 'Train 10 troops', '3 bina kur': 'Build 3 buildings', '1 kez 3 yıldız al': 'Get a 3-star win', 'Al': 'Claim', 'petrol': 'oil' }); EN['Ana ekrana ekle'] = 'Add to home screen'; EN['Ekle'] = 'Add'; Object.assign(EN, { 'Tekrar hoş geldin!': 'Welcome back!', 'Bu sürede:': 'Meanwhile:', 'yoktun.': 'away.', 'Hepsini topla': 'Collect all', 'asker': 'troops', 'sa': 'h' }); Object.assign(EN, { 'Komutan adın': 'Your commander name', 'Üssünün adı': 'Your base name', 'Kayıt': 'Save', 'Dışa aktar': 'Export', 'İçe aktar': 'Import', 'Kopyala': 'Copy', 'Kaydı yükle': 'Load save', 'Kod geçersiz.': 'Invalid code.', 'Kodu buraya yapıştır': 'Paste the code here', 'Kod kopyalandı.': 'Code copied.', 'Kod kopyalandı. Yeni cihazda İçe aktar ile yapıştır.': 'Code copied. Paste it with Import on the new device.', 'Kayıt bu tarayıcıda kalıcı değil. Ayarlar > Kaydı dışa aktar ile yedek al.': 'Saves are not permanent in this browser. Back up with Settings > Export.', 'Üssüm': 'My base', 'Komutan': 'Commander' }); EN['60 FPS sınırı'] = '60 FPS limit'; EN['Hava desteği'] = 'Air strike'; EN['Bombalanacak yere dokun.'] = 'Tap where to bomb.'; EN['Can'] = 'HP'; EN['sn'] = 's'; EN['dk'] = 'min'; EN['Yolu kapatır.'] = 'Blocks the path.';
+EN['Taşı'] = 'Move'; Object.assign(EN, { 'Kare hızı': 'Frame rate', 'FPS sayacı': 'FPS counter' }); Object.assign(EN, { 'Sonraki çağ:': 'Next era:', 'Yükseltince bütün üs bu temaya geçer: binalar, duvarlar, çit ve zemin.': 'Upgrade and your whole base switches to this theme: buildings, walls, fence and ground.' }); EN_RX.push([/^Çağ: (.+)$/, (m, a) => 'Era: ' + (EN[a] || a)]); Object.assign(EN, { 'Sahra kampı': 'Field camp', 'Ahşap baraka': 'Wooden barracks', 'Kum torbalı karakol': 'Sandbag outpost', 'Tuğla kışla': 'Brick barracks', 'Beton sığınak': 'Concrete bunker', 'Çelik kale': 'Steel fortress', 'Teknoloji üssü': 'Tech base', 'Elit karargâh': 'Elite headquarters', 'Yeni tema': 'New theme', 'Tema': 'Theme' }); EN_RX.push([/^Yeni tema: (.+)! \(Komuta merkezi (\d+)\)$/, (m, a, b) => 'New theme: ' + (EN[a] || a) + '! (Command center ' + b + ')']); Object.assign(EN, { 'Savunma kayıtları': 'Defense log', 'Yağmaladı': 'Looted', 'Püskürtüldü': 'Repelled', 'İntikam': 'Revenge', 'az önce': 'just now' }); EN_RX.push([/^(\d+) dk önce$/, '$1 min ago'], [/^(\d+) sa önce$/, '$1 h ago'], [/^(\d+) gün önce$/, '$1 d ago']); EN['Müzik'] = 'Music'; Object.assign(EN, { 'Günlük görevler': 'Daily missions', 'Bugün 3 saldırı yap': 'Attack 3 times today', '2 saldırı kazan': 'Win 2 attacks', '1.000 kaynak topla': 'Collect 1,000 resources', '10 asker eğit': 'Train 10 troops', '3 bina kur': 'Build 3 buildings', '1 kez 3 yıldız al': 'Get a 3-star win', 'Al': 'Claim', 'petrol': 'oil' }); EN['Ana ekrana ekle'] = 'Add to home screen'; EN['Ekle'] = 'Add'; Object.assign(EN, { 'Tekrar hoş geldin!': 'Welcome back!', 'Bu sürede:': 'Meanwhile:', 'yoktun.': 'away.', 'Hepsini topla': 'Collect all', 'asker': 'troops', 'sa': 'h' }); Object.assign(EN, { 'Komutan adın': 'Your commander name', 'Üssünün adı': 'Your base name', 'Kayıt': 'Save', 'Dışa aktar': 'Export', 'İçe aktar': 'Import', 'Kopyala': 'Copy', 'Kaydı yükle': 'Load save', 'Kod geçersiz.': 'Invalid code.', 'Kodu buraya yapıştır': 'Paste the code here', 'Kod kopyalandı.': 'Code copied.', 'Kod kopyalandı. Yeni cihazda İçe aktar ile yapıştır.': 'Code copied. Paste it with Import on the new device.', 'Kayıt bu tarayıcıda kalıcı değil. Ayarlar > Kaydı dışa aktar ile yedek al.': 'Saves are not permanent in this browser. Back up with Settings > Export.', 'Üssüm': 'My base', 'Komutan': 'Commander' }); EN['60 FPS sınırı'] = '60 FPS limit'; EN['Hava desteği'] = 'Air strike'; EN['Bombalanacak yere dokun.'] = 'Tap where to bomb.'; EN['Can'] = 'HP'; EN['sn'] = 's'; EN['dk'] = 'min'; EN['Yolu kapatır.'] = 'Blocks the path.';
 // dükkân açıklamaların ilk cümlesini kullanır: ilk cümleler de sözlükte olsun
 for (const [k, v] of Object.entries({ ...EN })) { const a = k.split(/(?<=\.) /), b = v.split(/(?<=\.) /); if (a.length > 1 && a.length === b.length && !EN[a[0]]) EN[a[0]] = b[0]; }
 let LANG = PREF.lang || ((navigator.language || 'tr').toLowerCase().startsWith('tr') ? 'tr' : 'en');
@@ -1170,7 +1172,8 @@ function openSettings() {
   const tog = (id, on) => `<button class="${on ? 'go' : 'x'}" id="${id}">${on ? 'Açık' : 'Kapalı'}</button>`;
   info('Ayarlar', row('Ses', tog('stSnd', !muted)) + row('Müzik', tog('stMus', PREF.music)) + row('Titreşim', tog('stVib', PREF.vib)) +
     (installEv ? row('Ana ekrana ekle', '<button class="go" id="stInst">Ekle</button>') : '') +
-    row('60 FPS sınırı', tog('stFps', PREF.fps60)) +
+    row('Kare hızı', `<div class="seg">${[60, 120].map(h => `<button class="x${PREF.hz === h ? ' on' : ''}" data-hz="${h}">${h}</button>`).join('')}</div>`) +
+    row('FPS sayacı', tog('stFpsC', PREF.fpsShow)) +
     row('Grafik', `<div class="seg">${[['oto', 'Otomatik'], ['dus', 'Düşük'], ['yuk', 'Yüksek']].map(([k, v]) => `<button class="x${PREF.gfx === k ? ' on' : ''}" data-g="${k}">${v}</button>`).join('')}</div>`) +
     (document.fullscreenEnabled ? row('Tam ekran', tog('stFs', !!document.fullscreenElement)) : '') +
     row('Dil', `<div class="seg">${[['tr', 'Türkçe'], ['en', 'English']].map(([k, v]) => `<button class="x${LANG === k ? ' on' : ''}" data-l="${k}">${v}</button>`).join('')}</div>`) +
@@ -1179,7 +1182,8 @@ function openSettings() {
     row('Oyunu baştan başlat', '<button class="red" id="stReset">Sıfırla</button>') + '<div class="draft" style="text-align:center">Kayıt bu cihazda tutulur.</div>');
   $('stSnd').onclick = () => { muted = !muted; savePref(); openSettings(); sfx('click'); };
   if ($('stInst')) $('stInst').onclick = async () => { installEv.prompt(); try { await installEv.userChoice; } catch (e) {} installEv = null; openSettings(); };
-  $('stFps').onclick = () => { PREF.fps60 = !PREF.fps60; savePref(); openSettings(); };
+  document.querySelectorAll('[data-hz]').forEach(b => b.onclick = () => { PREF.hz = +b.dataset.hz; nextT = 0; savePref(); openSettings(); });
+  $('stFpsC').onclick = () => { PREF.fpsShow = !PREF.fpsShow; savePref(); fpsEl.style.display = PREF.fpsShow ? 'block' : 'none'; openSettings(); };
   $('stMus').onclick = () => { PREF.music = !PREF.music; savePref(); openSettings(); };
   $('stVib').onclick = () => { PREF.vib = !PREF.vib; savePref(); buzz(30); openSettings(); };
   document.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { if (b.dataset.l === LANG) return; PREF.lang = b.dataset.l; savePref(); location.reload(); });
@@ -2201,6 +2205,7 @@ const baseY = waters.map(w => Float32Array.from(w.geometry.attributes.position.a
 let waterAcc = 0;
 function stepWater(t) {
   if (t - waterAcc < 0.05) return; waterAcc = t; // saniyede 20 kez, ekran hızından bağımsız
+  if (gfxLow2) { waters.forEach(w => { const f = w.parent.userData.foam; if (f && w.parent.visible) f.material.opacity = 0.35 + Math.sin(t * 1.6) * 0.2; }); return; } // düşük grafikte su sabit (köpük nabzı kalır)
   waters.forEach((w, wi) => { if (!w.parent.visible) return; const pos = w.geometry.attributes.position, a = pos.array, b0 = baseY[wi];
     for (let i = 0; i < a.length; i += 3) { const x = b0[i], z = b0[i + 2]; a[i + 1] = Math.sin(x * 0.35 + t * 1.3) * 0.12 + Math.cos(z * 0.3 + t * 1.1) * 0.12; }
     pos.needsUpdate = true; w.geometry.computeVertexNormals();
@@ -2282,25 +2287,32 @@ cv.addEventListener('wheel', e => { e.preventDefault(); zoom = clamp(zoom * (e.d
 const clock = new THREE.Clock(); let acc = 0, saveAcc = 0;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let simT = 0;
-function applyGfx(auto) {
-  const low = PREF.gfx === 'dus' || (PREF.gfx === 'oto' && gfxLow);
-  renderer.setPixelRatio(low ? Math.min(devicePixelRatio, 1.25) : Math.min(devicePixelRatio, PREF.gfx === 'yuk' ? 2.5 : 2));
-  if (renderer.shadowMap.enabled === gfxLow2) { renderer.shadowMap.enabled = !gfxLow2; scene.traverse(o => { if (o.material && o.isMesh) o.material.needsUpdate = true; }); }
-  sun.shadow.mapSize.set(low ? 1024 : 2048, low ? 1024 : 2048); renderer.shadowMap.needsUpdate = true; if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
-  resize();
+// grafik seviyesi: 0 düşük (gölge yok, 1x çözünürlük), 1 orta (1024 gölge), 2 yüksek. Otomatik: telefon 0'dan başlar, akıcıysa yükselir.
+let gTier = PHONE ? 0 : 2, tierCap = 2;
+function applyGfx() {
+  const t = PREF.gfx === 'dus' ? 0 : PREF.gfx === 'yuk' ? 2 : gTier; gfxLow = t < 2; gfxLow2 = t === 0;
+  const pr = PHONE ? [1, 1.25, 1.5][t] : [1, 1.5, 2][t]; renderer.setPixelRatio(Math.min(devicePixelRatio, pr));
+  const sh = t > 0; if (renderer.shadowMap.enabled !== sh) { renderer.shadowMap.enabled = sh; scene.traverse(o => { if (o.material && o.isMesh) o.material.needsUpdate = true; }); }
+  const ms = t === 2 && !PHONE ? 2048 : 1024; if (sun.shadow.mapSize.x !== ms) { sun.shadow.mapSize.set(ms, ms); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+  renderer.shadowMap.needsUpdate = true; resize();
 }
-let fpsN = 0, fpsT = 0, fpsBad = 0;
-let lastT = 0;
+// FPS sayacı (Ayarlar'dan açılır): gerçekten çizilen kare sayısı
+const fpsEl = document.createElement('div'); fpsEl.id = 'fpsC'; fpsEl.style.cssText = 'position:fixed;left:6px;top:calc(env(safe-area-inset-top,0px) + 92px);z-index:60;background:#000a;color:#7fff7f;font:800 12px monospace;padding:2px 6px;border-radius:6px;pointer-events:none;display:' + (PREF.fpsShow ? 'block' : 'none'); document.body.appendChild(fpsEl);
+let fpsN = 0, fpsT = 0, fpsGood = 0, fpsBad = 0, fcN = 0, fcT = 0;
+let lastT = 0, nextT = 0;
 function loop(ts) {
   requestAnimationFrame(loop);
-  // 60 FPS sınırı: 120 Hz ekranda her ikinci kareyi atla, kare süresi sabit kalsın
-  if (PREF.fps60 && lastT && ts - lastT < 1000 / 60 - 2) return;
+  // 60 seçiliyse: zaman damgasıyla biriktirici; 120 Hz ekranda düzenli her ikinci kare, titreme yok
+  if (PREF.hz === 60) { const step = 1000 / 60; if (!nextT || ts - nextT > step * 2) nextT = ts; if (ts < nextT - 2) return; nextT += step; }
   const dt = lastT ? Math.min((ts - lastT) / 1000, 0.05) : 1 / 60; lastT = ts;
   tick(dt);
-  // otomatik kalite: 3 sn'lik iki pencerede 50 FPS altı kalırsa önce çözünürlük, sonra gölge düşer
-  if (PREF.gfx === 'oto' && !gfxLow2 && !document.hidden) { fpsN++; fpsT += dt; if (fpsT > 3) { const fps = fpsN / fpsT; fpsN = 0; fpsT = 0; fpsBad = fps < 50 ? fpsBad + 1 : 0; if (fpsBad >= 2) { fpsBad = 0; if (!gfxLow) gfxLow = true; else gfxLow2 = true; applyGfx(); } } }
+  fcN++; fcT += dt; if (fcT >= 0.5) { if (PREF.fpsShow) fpsEl.textContent = Math.round(fcN / fcT) + ' FPS · ' + (PREF.gfx === 'oto' ? ['D', 'O', 'Y'][gTier] : PREF.gfx === 'dus' ? 'D' : 'Y'); fcN = 0; fcT = 0; }
+  // otomatik kalite: 3 sn pencereler; hedefin %90'ı üstünde iki pencere → yükselt, %75 altında → düşür (düşünce bir daha o seviyeye çıkmaz)
+  if (PREF.gfx === 'oto' && !document.hidden) { fpsN++; fpsT += dt; if (fpsT > 3) { const fps = fpsN / fpsT, tgt = PREF.hz === 120 ? 110 : 57; fpsN = 0; fpsT = 0;
+    if (fps < tgt * 0.75) { fpsGood = 0; if (++fpsBad >= 2 && gTier > 0) { fpsBad = 0; tierCap = gTier - 1; gTier--; applyGfx(); } }
+    else if (fps >= tgt * 0.9) { fpsBad = 0; if (++fpsGood >= 2 && gTier < tierCap) { fpsGood = 0; gTier++; applyGfx(); } } else { fpsGood = 0; fpsBad = 0; } } }
 }
-if (PREF.gfx !== 'oto') setTimeout(applyGfx, 0);
+setTimeout(applyGfx, 0);
 let buildT = 0, uiAcc = 0;
 function tick(dt, noRender) {
   stepCamFly(dt);
