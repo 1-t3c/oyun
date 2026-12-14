@@ -37,6 +37,7 @@ html,body{overscroll-behavior:none;-webkit-touch-callout:none}
 @keyframes blink{50%{opacity:.25}}
 #name{font:20px 'Lilita One';color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.3);text-align:right}
 #labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.sbub{position:absolute;transform:translate(-50%,-100%);background:#fff;border-radius:12px;padding:2px 6px;font-size:15px;box-shadow:0 2px 4px rgba(0,0,0,.25);transition:opacity .2s}.sbub:after{content:'';position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-top-color:#fff;border-bottom:0}
 .lbl{position:absolute;transform:translate(-50%,-100%);background:rgba(255,250,240,.93);border-radius:9px;padding:1px 7px;font:800 11px Nunito;white-space:nowrap;box-shadow:0 2px 0 rgba(0,0,0,.2)}
 .flyc{position:fixed;z-index:9;pointer-events:none}
 .confetti{position:fixed;top:-10px;width:8px;height:12px;z-index:10;pointer-events:none;border-radius:2px}
@@ -206,6 +207,7 @@ body.editing #atkBtn,body.editing #shopBtn,body.editing #raidBtn,body.editing #q
     <div class="pill"><span class="ic g"></span><span id="wg">0</span></div>
     <div class="pill"><span class="ic f"></span><span id="wf">0</span></div>
     <div id="wpow" style="font:800 11px Nunito;color:#fff;text-shadow:0 1px 2px #000;margin-top:2px;width:100%"></div>
+    <button id="nextBtn" class="go" style="display:none;margin-top:6px;padding:6px 12px;font-size:13px;min-height:34px">Sonraki ▸</button>
   </div>
   <div id="wtop"><div id="wtime">3:00</div><div id="wstars"><i>★</i><i>★</i><i>★</i></div><div id="wpct">%0</div></div>
   <div id="troops"></div>
@@ -272,12 +274,12 @@ const clamp = THREE.MathUtils.clamp, rnd = (a, b) => a + Math.random() * (b - a)
 // =====================================================================
 // VERİ
 // =====================================================================
-const GW = 28, GD = 24;
+const GW = 34, GD = 28; const GSX = 3, GSZ = 2; // v46: ızgara 28×24 → 34×28 (KM6'da 4. arazi); eski kayıtlar +3,+2 kaydırılır
 const cntAll = k => cnt(S.b, k) + (k === 'duvar' ? (S.winv || []).length : 0);
-const LH = { tuzak: 0.4, isci: 1.6, ucak: 1.8, tel: 0.6, kamp: 1.4, garaj: 2.3, hq: 4.9, maden: 1.9, pompa: 2.6, kasa: 2.4, tank: 2.8, mg: 1.3, kule: 4.1, havan: 1.9, kisla: 2.6, duvar: 1.2, mayin: 0.5 }; // bina boyları (iskele ve etiket için; üs çizilmeden önce tanımlı olmalı)
+const LH = { lab: 2.5, tuzak: 0.4, isci: 1.6, ucak: 1.8, tel: 0.6, kamp: 1.4, garaj: 2.3, hq: 4.9, maden: 1.9, pompa: 2.6, kasa: 2.4, tank: 2.8, mg: 1.3, kule: 4.1, havan: 1.9, kisla: 2.6, duvar: 1.2, mayin: 0.5 }; // bina boyları (iskele ve etiket için; üs çizilmeden önce tanımlı olmalı)
 const isMine = k => k === 'mayin' || k === 'tuzak';
-const AREAS = [[4, 3, 24, 21], [2, 1, 26, 23], [0, 0, 28, 24]];
-const AREA_COST = [0, 1000, 5000], AREA_HQ = [0, 2, 4];
+const AREAS = [[7, 5, 27, 23], [5, 3, 29, 25], [3, 2, 31, 26], [0, 0, 34, 28]];
+const AREA_COST = [0, 1000, 5000, 20000], AREA_HQ = [0, 2, 4, 6];
 // r: hangi kaynakla alınır (g altın, f petrol). cat: dükkân sekmesi.
 const T = {
   hq:     { ad:'Komuta merkezi', sz:4, r:'g', fiyat:800, hp:1600, cat:'-', tanim:'Üssün kalbi. Seviyesi yeni binaları ve yükseltme sınırını açar. Biraz altın ve petrol da saklar.', store:{ g:1000, f:1000 } },
@@ -296,6 +298,7 @@ const T = {
   tel:    { ad:'Dikenli tel', sz:1, r:'g', fiyat:15, hp:150, cat:'s', tanim:'Hasar vermez ama üstünden geçen düşmanı yarı hıza düşürür. Askerler yolu kapatmaz sanır.' },
   kamp:   { ad:'Ordu kampı', sz:4, r:'f', fiyat:400, hp:700, cat:'o', tanim:'Askerlerin dinlendiği kamp. Ordu kapasitesini artırır.' },
   garaj:  { ad:'Garaj', sz:3, r:'g', fiyat:1500, hp:900, cat:'o', tanim:'Cip üretimini açar. Cip hızlı ve dayanıklıdır, makineliyle uzaktan vurur.' },
+  lab:    { ad:'Laboratuvar', sz:3, r:'g', fiyat:2000, hp:800, cat:'o', tanim:'Asker araştırması yapar: her birim türünü seviye seviye güçlendirir (+%12 can ve hasar). Laboratuvar seviyesi araştırma sınırını açar.' },
   kisla:  { ad:'Kışla', sz:3, r:'g', fiyat:200, hp:600, cat:'o', tanim:'Asker eğitir. Yükselttikçe ordu büyür, askerler güçlenir (+%15 her seviye) ve yeni türler açılır.' },
 };
 // Komuta merkezi seviyesine göre kaç tane kurulabilir
@@ -316,6 +319,7 @@ const MAXN = {
   isci:  [0, 1, 1, 2, 2, 3, 3, 3, 3],
   kamp:  [0, 0, 1, 1, 2, 2, 3, 3, 4],
   garaj: [0, 0, 0, 1, 1, 1, 1, 1, 1],
+  lab:   [0, 0, 1, 1, 1, 1, 1, 1, 1],
 };
 const HQMAX = 8;
 const UNITS = {
@@ -338,6 +342,9 @@ const upCost = b => Math.ceil((b.k === 'hq' ? 800 * Math.pow(2.2, b.lv - 1) : T[
 const armyCapOf = bs => bs.reduce((a, b) => a + (b.k === 'kisla' ? 10 + 10 * b.lv : b.k === 'kamp' ? 15 * b.lv : 0), 0);
 const kislaMax = bs => Math.max(0, ...bs.filter(b => b.k === 'kisla').map(b => b.lv));
 const troopMul = () => 1 + 0.15 * Math.max(0, kislaMax(S.b) - 1); // kışla seviyesi askerleri güçlendirir
+const ulv = k => (S.ul && S.ul[k]) || 1, ulMul = k => 1 + 0.12 * (ulv(k) - 1), UL_MAX = 6; // laboratuvar: birim seviyesi
+const labLv = () => Math.max(0, ...S.b.filter(b => b.k === 'lab' && !b.up?.yeni).map(b => b.lv));
+const resCost = (k, L) => Math.round(UNITS[k].cost * 12 * L * L / 10) * 10, resSec = L => TEST ? 0 : 40 * L * L;
 
 // ---------- kayıt ----------
 const fresh = () => ({ v: 3, g: 600, f: 400, tr: 0, nid: 10, army: { piyade: 6 }, q: [], qt: 0, t: Date.now(), seen: 0, qi: 0, st: { col: 0, tr: 0, atk: 0, w3: 0 }, b: [
@@ -352,7 +359,11 @@ const TEST = (() => { try { if (new URLSearchParams(location.search).get('test')
 const SKEY = TEST ? 'us3-test' : 'us3';
 let S = fresh();
 try { if (TEST && !localStorage.getItem(SKEY) && localStorage.getItem('us3')) localStorage.setItem(SKEY, localStorage.getItem('us3')); const s = JSON.parse(localStorage.getItem(SKEY)); if (s && s.v === 3) S = s; } catch (e) {}
-if (S.area === undefined) { const A = [4, 3, 24, 21]; S.area = S.b.every(b => b.x >= A[0] && b.z >= A[1] && b.x + T[b.k].sz <= A[2] && b.z + T[b.k].sz <= A[3]) ? 0 : 2; }
+function gridMigrate() { // eski (28×24) kayıt: arazi tespiti eski koordinatla, sonra binalar yeni ızgaraya kaydırılır
+  if (S.gv >= 2 || !Array.isArray(S.b)) return;
+  if (S.area === undefined) { const A = [4, 3, 24, 21]; S.area = S.b.every(b => b.x >= A[0] && b.z >= A[1] && b.x + T[b.k].sz <= A[2] && b.z + T[b.k].sz <= A[3]) ? 0 : 2; }
+  for (const b of S.b) { b.x = (Math.floor(+b.x) || 0) + GSX; b.z = (Math.floor(+b.z) || 0) + GSZ; } S.gv = 2; }
+try { gridMigrate(); } catch (e) {}
 S.camp ||= []; S.ach ||= {};
 const ST = () => (S.st ||= { col: 0, tr: 0, atk: 0, w3: 0 });
 const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -414,7 +425,7 @@ function repairSave(hard) {
   S.b = S.b.filter(b => b && T[b.k]); let mx = 0;
   for (const b of S.b) { b.lv = clamp(Math.floor(+b.lv) || 1, 1, 8); b.x = Math.floor(+b.x) || 0; b.z = Math.floor(+b.z) || 0; mx = Math.max(mx, +b.id || 0);
     if (b.up && !(b.up.end > 0 && b.up.total > 0)) delete b.up; if (hard && b.up) { if (!b.up.yeni) b.lv = clamp(b.lv + 1, 1, 8); delete b.up; } }
-  if (!S.b.some(b => b.k === 'hq')) S.b.unshift({ id: ++mx, k: 'hq', x: 12, z: 10, lv: 1 });
+  if (!S.b.some(b => b.k === 'hq')) S.b.unshift({ id: ++mx, k: 'hq', x: 12 + GSX, z: 10 + GSZ, lv: 1 });
   if (!(S.nid > mx)) S.nid = mx + 1;
   if (!S.army || typeof S.army !== 'object') S.army = {}; for (const k in S.army) if (!UNITS[k]) delete S.army[k];
   S.q = Array.isArray(S.q) ? S.q.filter(k => UNITS[k]) : []; S.qt = +S.qt || 0;
@@ -453,7 +464,7 @@ addEventListener('resize', resize); resize(); placeCam();
 scene.add(new THREE.HemisphereLight('#dff3ff', '#6b8a3a', 1.6));
 const sun = new THREE.DirectionalLight('#fff1d6', 2.4);
 sun.position.set(14, 24, 8); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22 }); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.03;
+Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26 }); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.03;
 scene.add(sun);
 
 const mats = {};
@@ -522,7 +533,7 @@ function island(grass, sand, noFence) {
     const r = mesh(new THREE.DodecahedronGeometry(rnd(0.35, 0.8)), i % 3 ? '#9a9d94' : '#7d8178', x, -0.85, z, rk); r.rotation.set(rnd(0, 3), rnd(0, 3), 0); r.scale.y = 0.7; }
   bake(rk);
   // uzakta küçük adacıklar
-  for (const [x, z, s] of [[-34, -8, 1.2], [30, 22, 0.9], [8, -36, 1], [-24, 32, 0.8]]) { const a = new THREE.Group(); a.position.set(x, 0, z); a.scale.setScalar(s); g.add(a);
+  for (const [x, z, s] of [[-40, -9, 1.2], [36, 27, 0.9], [9, -41, 1], [-29, 37, 0.8]]) { const a = new THREE.Group(); a.position.set(x, 0, z); a.scale.setScalar(s); g.add(a);
     mesh(cyl(3.2, 3.8, 1, 18), sand, 0, -0.9, 0, a); mesh(cyl(2.2, 2.8, 0.6, 18), grass, 0, -0.3, 0, a); a.userData.decoTree = true; islets.push(a); }
   if (!noFence) g.userData.fence = fence(g, [0, 0, GW, GD]);
   if (false) {
@@ -543,7 +554,7 @@ let homeFence = null, lockedMesh = null, homeGround = null;
 function buildHomeFence() {
   if (homeFence) homeIsland.remove(homeFence); homeFence = fence(homeIsland, AREAS[S.area || 0], hqTheme()); if (homeGround) homeIsland.remove(homeGround); homeGround = eraGround(homeIsland, AREAS[S.area || 0], baseEra(S.b));
   if (lockedMesh) homeIsland.remove(lockedMesh);
-  const A = AREAS[S.area || 0]; if (S.area >= 2) { lockedMesh = null; return; }
+  const A = AREAS[S.area || 0]; if (S.area >= AREAS.length - 1) { lockedMesh = null; return; }
   // kilitli arazi biraz koyu
   const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2); const cells = [];
   for (let z = 0; z < GD; z++) for (let x = 0; x < GW; x++) if (x < A[0] || z < A[1] || x >= A[2] || z >= A[3]) cells.push([x, z]);
@@ -552,14 +563,27 @@ function buildHomeFence() {
 }
 // tekne ve martılar
 const boat = new THREE.Group(); homeIsland.add(boat);
-{ const h = mesh(rbox(2.2, 0.5, 0.9, 0.2), '#f4f1e8', 0, -0.8, 0, boat); mesh(rbox(2.0, 0.12, 0.8, 0.05), '#b5562f', 0, -0.5, 0, boat); mesh(rbox(0.6, 0.4, 0.6, 0.08), '#4aa3e0', -0.3, -0.3, 0, boat);
-  mesh(cyl(0.04, 0.04, 1.8, 6), '#6b4a2b', 0.35, 0.3, 0, boat); const sail = new THREE.Mesh(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 1.5, 0), new THREE.Vector3(0.9, 0.05, 0)]), new THREE.MeshStandardMaterial({ color: '#fffaf0', side: THREE.DoubleSide })); sail.geometry.computeVertexNormals(); sail.position.set(0.4, -0.35, 0); boat.add(sail); boat.traverse(o => o.castShadow = true); }
+{ // savaş gemisi (gri gövde, sivri burun, köprü üstü, top kulesi, radar direği)
+  const hull = '#6f7a84', deck = '#9aa3aa', dark = '#3c444b';
+  mesh(rbox(3.4, 0.55, 1.0, 0.12), hull, 0, -0.62, 0, boat);
+  const bow = mesh(new THREE.CylinderGeometry(0.0, 0.5, 1.1, 3, 1), hull, 2.2, -0.62, 0, boat); bow.rotation.z = -Math.PI / 2; bow.scale.set(1, 1, 1.15);
+  mesh(rbox(3.3, 0.06, 0.92, 0.03), deck, 0.1, -0.33, 0, boat);
+  mesh(rbox(3.45, 0.08, 1.04, 0.03), '#b23a2f', 0, -0.86, 0, boat);
+  mesh(rbox(1.0, 0.5, 0.7, 0.08), deck, -0.35, -0.05, 0, boat); mesh(rbox(0.55, 0.35, 0.6, 0.06), '#c9d0d4', -0.45, 0.37, 0, boat);
+  mesh(rbox(0.56, 0.08, 0.62, 0.02), '#2a5f7a', -0.45, 0.42, 0, boat);
+  mesh(cyl(0.04, 0.05, 1.1, 6), dark, -0.55, 0.95, 0, boat); mesh(rbox(0.5, 0.08, 0.08, 0.02), dark, -0.55, 1.35, 0, boat);
+  const fl = mesh(rbox(0.32, 0.2, 0.02, 0.01), '#2f6fd6', -0.38, 1.38, 0, boat); fl.userData.flag = 1;
+  const tur = new THREE.Group(); tur.position.set(0.95, -0.18, 0); boat.add(tur); mesh(cyl(0.26, 0.3, 0.2, 10), deck, 0, 0, 0, tur);
+  const bar = mesh(cyl(0.045, 0.045, 0.8, 6), dark, 0.42, 0.04, 0, tur); bar.rotation.z = Math.PI / 2;
+  mesh(rbox(0.3, 0.3, 0.35, 0.05), '#59636b', -1.25, -0.15, 0, boat); mesh(cyl(0.11, 0.13, 0.35, 8), dark, -1.15, 0.12, 0, boat);
+  boat.userData.tur = tur; boat.scale.setScalar(1.1); boat.traverse(o => { if (o.isMesh) o.castShadow = true; }); }
+const BOATP = (u) => { const c = Math.cos(u), s2 = Math.sin(u), n = 0.25, A = (GW + 11.8) / 2 + 3.4, B = (GD + 11.8) / 2 + 3.4; return [Math.sign(c) * Math.pow(Math.abs(c), n) * A, Math.sign(s2) * Math.pow(Math.abs(s2), n) * B]; }; // köşeli adanın dışında kalan yuvarlatılmış dikdörtgen yol
 const gulls = [0, 1, 2].map(i => { const g = new THREE.Group(); homeIsland.add(g); const m = '#ffffff';
   const wl = mesh(rbox(0.5, 0.04, 0.14, 0.02), m, -0.25, 0, 0, g), wr = mesh(rbox(0.5, 0.04, 0.14, 0.02), m, 0.25, 0, 0, g); mesh(rbox(0.12, 0.1, 0.3, 0.04), '#e8e8e8', 0, 0, 0, g);
   wl.geometry = wl.geometry.clone(); wl.geometry.translate(-0.25, 0, 0); wl.position.x = 0; wr.geometry = wr.geometry.clone(); wr.geometry.translate(0.25, 0, 0); wr.position.x = 0;
   g.userData = { wl, wr, r: 9 + i * 4, sp: 0.18 + i * 0.05, ph: i * 2.1, h: 6 + i }; return g; });
 function stepLife(t) {
-  const a = t * 0.035, R1 = (GW + 18) / 2, R2 = (GD + 18) / 2; boat.position.set(Math.cos(a) * R1, Math.sin(t * 1.4) * 0.06, Math.sin(a) * R2); boat.rotation.y = -a - Math.PI / 2 * 0 + Math.PI; boat.rotation.y = Math.atan2(-Math.cos(a) * R2, -Math.sin(a) * R1) - Math.PI / 2; boat.rotation.z = Math.sin(t * 1.1) * 0.04;
+  const a = t * 0.03, [bx, bz] = BOATP(a), [nx, nz] = BOATP(a + 0.01); boat.position.set(bx, Math.sin(t * 1.4) * 0.05, bz); boat.rotation.y = Math.atan2(-(nz - bz), nx - bx); boat.rotation.z = Math.sin(t * 1.1) * 0.03; boat.userData.tur.rotation.y = Math.sin(t * 0.3) * 0.8;
   for (const g of gulls) { const u = g.userData, b = t * u.sp + u.ph; g.position.set(Math.cos(b) * u.r, u.h + Math.sin(t * 0.7 + u.ph) * 0.4, Math.sin(b) * u.r * 0.8); g.rotation.y = -b; const f = Math.sin(t * 7 + u.ph) * 0.5; u.wl.rotation.z = f; u.wr.rotation.z = -f; }
 }
 const warIsland = island('#93b85a', '#b89564'); warIsland.visible = false;
@@ -709,6 +733,15 @@ const B = {
     mesh(rbox(2.8, 0.2, 2.1, 0.08), '#6e7660', 0, 1.85, -0.4, g).userData.roof = 1; g.userData.house = [2.6, 1.9, 1.75, -0.4];
     mesh(rbox(1.7, 1.15, 0.1, 0.05), '#3c4234', 0, 0.72, 0.56, g);
     const j = jeep(); j.position.set(0.1, 0.15, 1.0); j.scale.setScalar(0.8); g.add(j);
+  },
+  lab(g, b) { // laboratuvar: beyaz bina, cam kubbe, deney şişeleri
+    mesh(rbox(2.9, 0.15, 2.9, 0.06), '#9a9a92', 0, 0.08, 0, g);
+    mesh(rbox(2.4, 1.3, 2.0, 0.14), '#e6e8e4', 0, 0.8, -0.3, g); g.userData.house = [2.4, 2.0, 1.45, -0.3];
+    mesh(rbox(2.6, 0.14, 2.2, 0.06), '#5f7a8a', 0, 1.5, -0.3, g).userData.roof = 1;
+    const d = mesh(new THREE.SphereGeometry(0.62, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), '#9fd3ff', 0.35, 1.56, -0.4, g); d.material = glow('#7fd0ff');
+    mesh(rbox(0.6, 0.85, 0.1, 0.05), '#4a5a66', -0.6, 0.55, 0.72, g);
+    for (const [x, c] of [[0.5, '#5be37a'], [0.85, '#ff7ad1'], [1.15, '#ffd23a']]) { mesh(cyl(0.09, 0.12, 0.3, 8), '#x', x, 0.32, 1.05, g, glow(c)); }
+    for (let i = 0; i < b.lv; i++) mesh(rbox(0.16, 0.1, 0.02, 0.02), '#ffc83d', -1.0 + i * 0.2, 1.2, 0.71, g);
   },
   kisla(g, b, en) {
     mesh(rbox(2.9, 0.15, 2.8, 0.06), '#a7865a', 0, 0.08, 0, g);
@@ -1083,7 +1116,7 @@ const EN_RX = [
   [/(\d+)\. seviye!/g, 'level $1!'],
   [/(\d+)\. gün/g, 'Day $1'],
   [/(\d+)\/(\d+) kurulu/g, '$1/$2 built'],
-  [/(\d+)\/2 genişleme/g, '$1/2 expansions'],
+  [/(\d+)\/(\d+) genişleme/g, '$1/$2 expansions'],
   [/Ordunda (.+?) yok\. Kışlada eğit\./g, 'No $1 in your army. Train in the Barracks.'],
   [/(\S+?)'a (.+?) yolla/g, 'Send $2 to $1'],
   [/(.+?) ittifakına katıldın/g, 'You joined $1'],
@@ -1209,7 +1242,7 @@ const EN = {
   'Kum Kalesi': 'Sand Fort', 'Sis Burnu': 'Fog Cape', 'Taş Geçit': 'Stone Pass', 'Kurt Ormanı': 'Wolf Forest', 'Çelik Koy': 'Steel Cove',
   'Demir Kartallar': 'Iron Eagles', 'Çelik Yumruk': 'Steel Fist', 'Mavi Dalga': 'Blue Wave', 'Kum Fırtınası': 'Sandstorm', 'Gece Bekçileri': 'Night Watch', 'Volkan Taburu': 'Volcano Battalion',
 };
-EN['Taşı'] = 'Move'; EN['Tüm duvarlar'] = 'All walls'; EN['Menü'] = 'Menu'; EN['Üssü düzenle'] = 'Edit base'; EN['Ayarlar'] = EN['Ayarlar'] || 'Settings'; EN['Gelişmiş ▾'] = 'Advanced ▾'; EN['Gelişmiş ▴'] = 'Advanced ▴'; EN['Günlük ödül'] = EN['Günlük ödül'] || 'Daily reward'; EN['Başarımlar'] = EN['Başarımlar'] || 'Achievements'; EN['İttifak'] = EN['İttifak'] || 'Alliance'; EN['Lig'] = EN['Lig'] || 'League'; EN['✔ Bütün şartlar tamam: Komuta merkezi yükseltilebilir!'] = '✔ All requirements met: HQ can be upgraded!'; EN_RX.push([/✔ (\d+) şart tamam/, '✔ $1 done']); Object.assign(EN, { 'Boş yer kalmadı. Dükkândan araziyi genişlet ya da düzenleme modunda yer aç.': 'No free space. Expand your land in the shop or make room in edit mode.', 'Boş yer kalmadı. Düzenleme modunda binaları sıkıştır.': 'No free space. Pack buildings tighter in edit mode.' }); { const nm = a => { a = a.trim(); return EN[a] || a; }; EN_RX.push([/([^:✔✖]+): (\d+)\/(\d+) kurulu, (\d+) tane daha kur/, (m, a, b, c, d) => ` ${nm(a)}: ${b}/${c} built, build ${d} more`], [/([^:✔✖]+): (\d+)\/(\d+) kurulu/, (m, a, b, c) => ` ${nm(a)}: ${b}/${c} built`], [/([^:✔✖]+): (\d+) tanesi Sv (\d+)'e yükseltilmeli/, (m, a, b, c) => ` ${nm(a)}: upgrade ${b} to Lv ${c}`], [/([^:✔✖]+): (\d+)\/(\d+) tanesi Sv (\d+)/, (m, a, b, c, d) => ` ${nm(a)}: ${b}/${c} at Lv ${d}`], [/([^:✔✖]+): (\d+)\/(\d+), Sv (\d+)/, (m, a, b, c, d) => ` ${nm(a)}: ${b}/${c}, Lv ${d}`], [/, (\d+) tane daha kur/, ', build $1 more']); } EN_RX.push([/^Önce: /, 'First: ']); Object.assign(EN, { 'Bayrak': 'Flag', 'Yükle': 'Upload', 'Varsayılan': 'Default', '🏳️ Bayrak yükle': '🏳️ Upload flag', 'Bayrak yüklendi!': 'Flag uploaded!', 'Resim çok büyük, başka bir tane dene.': 'Image too big, try another.', 'Bu resim açılamadı.': 'Could not open this image.' }); EN_RX.push([/^Güç (\d+) \/ sen (\d+) · Ganimet /, 'Power $1 / you $2 · Loot ']); Object.assign(EN, { '🔒 Yükselt': '🔒 Upgrade', 'Önce bunları tamamla:': 'Finish these first:', '🔒 Şartlar eksik': '🔒 Requirements missing', 'Önce bu seviyedeki bütün binaları kur ve yükselt.': 'Build and upgrade every building of this level first.' }); EN['Kayıt onarıldı.'] = 'Save repaired.'; Object.assign(EN, { 'Vazgeç': 'Cancel', 'Test modu (sınırsız)': 'Test mode (unlimited)', 'Kapat': 'Close', 'Anında': 'Instant', 'Yeni binalar ve bütün binalar için bir seviye daha açılır': 'Unlocks new buildings and one more level for every building' });
+EN['Taşı'] = 'Move'; EN['Tüm duvarlar'] = 'All walls'; EN['Laboratuvar'] = 'Laboratory'; EN['Araştır'] = 'Research'; EN['En üst seviye'] = 'Max level'; EN['Önce birimi aç'] = 'Unlock unit first'; EN['Menü'] = 'Menu'; EN['Üssü düzenle'] = 'Edit base'; EN['Ayarlar'] = EN['Ayarlar'] || 'Settings'; EN['Gelişmiş ▾'] = 'Advanced ▾'; EN['Gelişmiş ▴'] = 'Advanced ▴'; EN['Günlük ödül'] = EN['Günlük ödül'] || 'Daily reward'; EN['Başarımlar'] = EN['Başarımlar'] || 'Achievements'; EN['İttifak'] = EN['İttifak'] || 'Alliance'; EN['Lig'] = EN['Lig'] || 'League'; EN['✔ Bütün şartlar tamam: Komuta merkezi yükseltilebilir!'] = '✔ All requirements met: HQ can be upgraded!'; EN_RX.push([/✔ (\d+) şart tamam/, '✔ $1 done']); Object.assign(EN, { 'Boş yer kalmadı. Dükkândan araziyi genişlet ya da düzenleme modunda yer aç.': 'No free space. Expand your land in the shop or make room in edit mode.', 'Boş yer kalmadı. Düzenleme modunda binaları sıkıştır.': 'No free space. Pack buildings tighter in edit mode.' }); { const nm = a => { a = a.trim(); return EN[a] || a; }; EN_RX.push([/([^:✔✖]+): (\d+)\/(\d+) kurulu, (\d+) tane daha kur/, (m, a, b, c, d) => ` ${nm(a)}: ${b}/${c} built, build ${d} more`], [/([^:✔✖]+): (\d+)\/(\d+) kurulu/, (m, a, b, c) => ` ${nm(a)}: ${b}/${c} built`], [/([^:✔✖]+): (\d+) tanesi Sv (\d+)'e yükseltilmeli/, (m, a, b, c) => ` ${nm(a)}: upgrade ${b} to Lv ${c}`], [/([^:✔✖]+): (\d+)\/(\d+) tanesi Sv (\d+)/, (m, a, b, c, d) => ` ${nm(a)}: ${b}/${c} at Lv ${d}`], [/([^:✔✖]+): (\d+)\/(\d+), Sv (\d+)/, (m, a, b, c, d) => ` ${nm(a)}: ${b}/${c}, Lv ${d}`], [/, (\d+) tane daha kur/, ', build $1 more']); } EN_RX.push([/^Önce: /, 'First: ']); Object.assign(EN, { 'Bayrak': 'Flag', 'Yükle': 'Upload', 'Varsayılan': 'Default', '🏳️ Bayrak yükle': '🏳️ Upload flag', 'Bayrak yüklendi!': 'Flag uploaded!', 'Resim çok büyük, başka bir tane dene.': 'Image too big, try another.', 'Bu resim açılamadı.': 'Could not open this image.' }); EN_RX.push([/^Güç (\d+) \/ sen (\d+) · Ganimet /, 'Power $1 / you $2 · Loot ']); Object.assign(EN, { '🔒 Yükselt': '🔒 Upgrade', 'Önce bunları tamamla:': 'Finish these first:', '🔒 Şartlar eksik': '🔒 Requirements missing', 'Önce bu seviyedeki bütün binaları kur ve yükselt.': 'Build and upgrade every building of this level first.' }); EN['Kayıt onarıldı.'] = 'Save repaired.'; Object.assign(EN, { 'Vazgeç': 'Cancel', 'Test modu (sınırsız)': 'Test mode (unlimited)', 'Kapat': 'Close', 'Anında': 'Instant', 'Yeni binalar ve bütün binalar için bir seviye daha açılır': 'Unlocks new buildings and one more level for every building' });
 EN_RX.push([/^(.+) → Seviye (\d+)$/, (m, a, b) => `${EN[a] || a} → Level ${b}`], [/^Can: /, 'HP: '], [/^Altın üretimi: /, 'Gold production: '], [/^Petrol üretimi: /, 'Oil production: '], [/^Birikim: /, 'Holds: '], [/^Altın kapasitesi: /, 'Gold capacity: '], [/^Petrol kapasitesi: /, 'Oil capacity: '], [/^Hasar: /, 'Damage: '], [/^Ordu yeri: /, 'Army space: '], [/^Fiyat: /, 'Cost: '], [/ · Süre: /, ' · Time: '], [/ \(her biri\)$/, ' (each)']); Object.assign(EN, { 'Sahra': 'Desert', 'Ahşap': 'Wood', 'Kum torbası': 'Sandbag', 'Tuğla': 'Brick', 'Beton': 'Concrete', 'Çelik': 'Steel', 'Teknoloji': 'Tech', 'Elit': 'Elite' }); EN_RX.push([/^Görünüm: ([^→]+?)(?: → (.+))?$/, (m, a, b) => 'Look: ' + (EN[a] || a) + (b ? ' → ' + (EN[b] || b) : '')]); Object.assign(EN, { 'Bilgi': 'Info', 'Topla': 'Collect', 'Eğit': 'Train', 'Ordu': 'Army', 'Araç': 'Vehicles', 'Çağ': 'Era', 'Satır seç': 'Select row', 'Emin misin?': 'Sure?', 'Dolu': 'Max', 'Yeterli kaynak yok.': 'Not enough resources.' });
 EN_RX.push([/^Duvar ×(\d+) \(Seviye (\d+)\)$/, (m, a, b) => `Wall ×${a} (Level ${b})`], [/^(.+) \(Seviye (\d+)\)$/, (m, a, b) => `${EN[a] || a} (Level ${b})`], [/^(\d+) duvar yükseltildi\.$/, (m, a) => `${a} walls upgraded.`], [/^(.+) inşaatı iptal edildi, (\S+) geri geldi\.$/, (m, a, b) => `${EN[a] || a} construction cancelled, ${b} refunded.`], [/^Yükseltme iptal edildi, (\S+) geri geldi\.$/, (m, a) => `Upgrade cancelled, ${a} refunded.`]); Object.assign(EN, { 'Otomatik yerleştir': 'Auto layout', '🧱 Duvar çiz': '🧱 Draw walls', 'Kaydet': 'Save', 'Üs düzeni kaydedildi.': 'Base layout saved.', 'Orası dolu, bina eski yerine döndü.': 'That spot is taken, the building went back.' }); EN_RX.push([/^(?:(.+) seçili · )?Depoda duvar: (\d+)(.*)$/, (m, a, n, r) => `${a ? (EN[a] || a) + ' selected · ' : ''}Walls in storage: ${n}${r.replace(' · Boş yerde sürükle: duvar koy, duvarda sürükle: kaldır', ' · Drag on empty ground: place walls, drag on walls: remove').replace(' · Önizleme: beğendiysen Kaydet', ' · Preview: Save if you like it').replace(' · Binayı sürükleyerek taşı', ' · Drag a building to move it')}`]); EN_RX.push([/^Yeni lig: (.+)! Ödül \+(\S+) altın, \+(\S+) petrol$/, (m, a, b, c) => `New league: ${EN[a] || a}! Reward +${b} gold, +${c} oil`]); EN['Son orduyu yeniden eğit'] = 'Retrain last army'; EN['Petrol ya da ordu yeri yetmiyor'] = 'Not enough oil or army space'; EN_RX.push([/^(\d+) asker sıraya girdi$/, (m, a) => `${a} troops queued`]); EN_RX.push([/^Asker: (\d+) gönderildi, (\d+) kaybedildi$/, (m, a, b) => `Troops: ${a} sent, ${b} lost`], [/^Yıkılan bina: (\S+) · Süre: (\S+)$/, (m, a, b) => `Buildings destroyed: ${a} · Time: ${b}`], [/^En çok kullanılan: (.+) ×(\d+)$/, (m, a, b) => `Most used: ${EN[a] || a} ×${b}`]); Object.assign(EN, { 'Kare hızı': 'Frame rate', 'FPS sayacı': 'FPS counter' }); Object.assign(EN, { 'Sonraki çağ:': 'Next era:', 'Yükseltince çit ve zemin bu temaya geçer. Diğer binalar kendi seviyelerine göre değişir.': 'Upgrade and the fence and ground switch to this theme. Other buildings change with their own level.' }); EN_RX.push([/^Çağ: (.+)$/, (m, a) => 'Era: ' + (EN[a] || a)]); Object.assign(EN, { 'Sahra kampı': 'Field camp', 'Ahşap baraka': 'Wooden barracks', 'Kum torbalı karakol': 'Sandbag outpost', 'Tuğla kışla': 'Brick barracks', 'Beton sığınak': 'Concrete bunker', 'Çelik kale': 'Steel fortress', 'Teknoloji üssü': 'Tech base', 'Elit karargâh': 'Elite headquarters', 'Yeni tema': 'New theme', 'Tema': 'Theme' }); EN_RX.push([/^Yeni tema: (.+)! \(Komuta merkezi (\d+)\)$/, (m, a, b) => 'New theme: ' + (EN[a] || a) + '! (Command center ' + b + ')']); Object.assign(EN, { 'Savunma kayıtları': 'Defense log', 'Yağmaladı': 'Looted', 'Püskürtüldü': 'Repelled', 'İntikam': 'Revenge', 'az önce': 'just now' }); EN_RX.push([/^(\d+) dk önce$/, '$1 min ago'], [/^(\d+) sa önce$/, '$1 h ago'], [/^(\d+) gün önce$/, '$1 d ago']); EN['Müzik'] = 'Music'; Object.assign(EN, { 'Günlük görevler': 'Daily missions', 'Bugün 3 saldırı yap': 'Attack 3 times today', '2 saldırı kazan': 'Win 2 attacks', '1.000 kaynak topla': 'Collect 1,000 resources', '10 asker eğit': 'Train 10 troops', '3 bina kur': 'Build 3 buildings', '1 kez 3 yıldız al': 'Get a 3-star win', 'Al': 'Claim', 'petrol': 'oil' }); EN['Ana ekrana ekle'] = 'Add to home screen'; EN['Ekle'] = 'Add'; Object.assign(EN, { 'Tekrar hoş geldin!': 'Welcome back!', 'Bu sürede:': 'Meanwhile:', 'yoktun.': 'away.', 'Hepsini topla': 'Collect all', 'asker': 'troops', 'sa': 'h' }); Object.assign(EN, { 'Komutan adın': 'Your commander name', 'Üssünün adı': 'Your base name', 'Kayıt': 'Save', 'Dışa aktar': 'Export', 'İçe aktar': 'Import', 'Kopyala': 'Copy', 'Kaydı yükle': 'Load save', 'Kod geçersiz.': 'Invalid code.', 'Kodu buraya yapıştır': 'Paste the code here', 'Kod kopyalandı.': 'Code copied.', 'Kod kopyalandı. Yeni cihazda İçe aktar ile yapıştır.': 'Code copied. Paste it with Import on the new device.', 'Kayıt bu tarayıcıda kalıcı değil. Ayarlar > Kaydı dışa aktar ile yedek al.': 'Saves are not permanent in this browser. Back up with Settings > Export.', 'Üssüm': 'My base', 'Komutan': 'Commander' }); EN['60 FPS sınırı'] = '60 FPS limit'; EN['Hava desteği'] = 'Air strike'; EN['Bombalanacak yere dokun.'] = 'Tap where to bomb.'; EN['Can'] = 'HP'; EN['sn'] = 's'; EN['dk'] = 'min'; EN['Yolu kapatır.'] = 'Blocks the path.';
 // dükkân açıklamaların ilk cümlesini kullanır: ilk cümleler de sözlükte olsun
@@ -1277,7 +1310,7 @@ function openSettings() {
     $('svC').onclick = async () => { try { await navigator.clipboard.writeText($('svT').value); tip('Kod kopyalandı. Yeni cihazda İçe aktar ile yapıştır.'); } catch (e) { $('svT').select(); document.execCommand('copy'); tip('Kod kopyalandı.'); } }; };
   if ($('stImp')) $('stImp').onclick = () => { $('stSv').innerHTML = '<textarea class="sv" id="svT" placeholder="Kodu buraya yapıştır"></textarea><button class="go" id="svL" style="width:100%">Kaydı yükle</button>';
     $('svL').onclick = () => { if (importCode($('svT').value)) location.reload(); else tip('Kod geçersiz.'); }; };
-  if ($('stReset')) $('stReset').onclick = () => { const b = $('stReset'); if (b.dataset.sure) { localStorage.removeItem(SKEY); S = fresh(); S.t = Date.now(); if (cloudDoc) cloudDoc.set({ s: JSON.stringify(S), t: S.t }).finally(() => location.reload()); else location.reload(); } else { b.dataset.sure = 1; b.textContent = 'Emin misin? Tekrar bas'; } };
+  if ($('stReset')) $('stReset').onclick = () => { const b = $('stReset'); if (b.dataset.sure) { localStorage.removeItem(SKEY); S = fresh(); gridMigrate(); S.t = Date.now(); if (cloudDoc) cloudDoc.set({ s: JSON.stringify(S), t: S.t }).finally(() => location.reload()); else location.reload(); } else { b.dataset.sure = 1; b.textContent = 'Emin misin? Tekrar bas'; } };
 }
 $('muteBtn').onclick = () => { sfx('click'); openSettings(); };
 const lastS = {};
@@ -1338,7 +1371,14 @@ let skinI = 0;
 const KM = {}; const loader = new GLTFLoader();
 const loadGLB = url => fetch(url.replace('.glb', '.json')).then(r => r.ok ? r.text() : Promise.reject()).then(txt => new Promise(res => loader.parse(txt, url.slice(0, url.lastIndexOf('/') + 1), res, () => res(null)))).catch(() => null);
 Promise.all([loadGLB('models/kisi/character-soldier.glb'), loadGLB('models/kisi/weapon-shooter.glb'), loadGLB('models/cevre/detail-tree-large.glb')]).then(([sol, gun, tree]) => {
-  if (sol) { KM.sol = sol; const bb = new THREE.Box3().setFromObject(sol.scene); KM.solScale = 0.95 / (bb.max.y - bb.min.y); sol.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; } }); }
+  if (sol) { KM.sol = sol; const bb = new THREE.Box3().setFromObject(sol.scene); KM.solScale = 0.95 / (bb.max.y - bb.min.y); sol.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
+    try { // yüz: modelde yok, iki göz + ağız tek parça olarak baş kemiğine bağlanır (animasyonda kafayla döner)
+      sol.scene.updateMatrixWorld(true); const head = sol.scene.getObjectByName('head'), hm = sol.scene.getObjectByName('head-mesh');
+      if (head && hm) { hm.geometry.computeBoundingBox(); const hb = hm.geometry.boundingBox, fz = hb.max.z + 0.004, cy = hb.min.y + (hb.max.y - hb.min.y) * 0.42, w = hb.max.x - hb.min.x;
+        const parts = []; for (const sx of [-1, 1]) { const e = new THREE.BoxGeometry(w * 0.15, w * 0.2, 0.02); e.translate(sx * w * 0.2, cy, fz); parts.push(e); }
+        const m = new THREE.BoxGeometry(w * 0.22, w * 0.045, 0.02); m.translate(0, cy - w * 0.24, fz); parts.push(m);
+        const geo = mergeGeometries(parts); const mtx = head.matrixWorld.clone().invert().multiply(hm.matrixWorld); geo.applyMatrix4(mtx);
+        KM.face = { geo, mat: new THREE.MeshBasicMaterial({ color: '#2a1d14' }) }; } } catch (e) { KM.face = null; } }
   if (gun) KM.gun = gun.scene;
   if (tree) { KM.tree = tree.scene; const bb = new THREE.Box3().setFromObject(tree.scene); const sc = 2.6 / (bb.max.y - bb.min.y);
     for (const t of trees) { t.clear(); const m = tree.scene.clone(); m.scale.setScalar(sc * rnd(0.85, 1.2)); m.rotation.y = rnd(0, 6); m.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } }); t.add(m); } }
@@ -1351,6 +1391,7 @@ function kenneySoldier(k, enemy) {
   const sc = KM.solScale * (k === 'agir' ? 1.35 : 1); inner.scale.setScalar(sc * 0.85);
   const tint = enemy ? '#ff7d6b' : k === 'agir' ? '#8fa08a' : k === 'istih' ? '#ffc070' : k === 'sihhi' ? '#ffffff' : null;
   inner.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; if (tint) o.material = tinted(o.material, tint); } });
+  if (KM.face) { const hd = inner.getObjectByName('head'); if (hd) { const f = new THREE.Mesh(KM.face.geo, KM.face.mat); f.frustumCulled = false; hd.add(f); } }
   const arm = inner.getObjectByName('arm-right');
   if (arm && KM.gun) { const gun = KM.gun.clone(); gun.scale.setScalar(k === 'agir' ? 1.6 : 1.2); gun.position.set(0, -0.12, 0.06); arm.add(gun); }
   if (k === 'istih') mesh(rbox(0.22, 0.2, 0.14, 0.03), '#d63a3a', 0, 0.42 / KM.solScale, -0.14 / KM.solScale, inner).scale.setScalar(1 / KM.solScale);
@@ -1361,6 +1402,16 @@ function kenneySoldier(k, enemy) {
   play(g, 'idle');
   return g;
 }
+const HPB = { bg: new THREE.MeshBasicMaterial({ color: '#1b1b1b', depthTest: false, transparent: true, opacity: 0.75 }), geo: new THREE.PlaneGeometry(1, 1), q: new THREE.Quaternion() };
+function hpBar(t) { // asker can çubuğu: yalnız hasar alınca, başın üstünde, kameraya dönük
+  if (t.dead || t.hp >= t.maxhp) { if (t.hb) t.hb.visible = false; return; }
+  if (!t.hb) { const u = UNITS[t.k], h = u.air ? 2.95 : t.k === 'tank' ? 1.55 : u.veh ? 1.45 : t.k === 'agir' ? 1.3 : 1.08, w = u.veh || u.air ? 0.9 : 0.6, g = new THREE.Group(); g.position.y = h; g.renderOrder = 9;
+    const bg = new THREE.Mesh(HPB.geo, HPB.bg); bg.scale.set(w + 0.06, 0.13, 1); bg.renderOrder = 9; g.add(bg);
+    const fg = new THREE.Mesh(HPB.geo, new THREE.MeshBasicMaterial({ color: W.def ? '#e8483a' : '#5bd14a', depthTest: false, transparent: true })); fg.renderOrder = 10; fg.position.z = 0.001; g.add(fg); g.userData = { fg, w }; t.g.add(g); t.hb = g; }
+  const f = Math.max(0, t.hp / t.maxhp), { fg, w } = t.hb.userData; t.hb.visible = true; fg.scale.set(w * f, 0.08, 1); fg.position.x = -w * (1 - f) / 2;
+  if (!W.def) fg.material.color.set(f > 0.5 ? '#5bd14a' : f > 0.25 ? '#f2c230' : '#e8483a');
+  t.hb.quaternion.copy(t.g.quaternion).invert().multiply(cam.quaternion); }
+function faceTo(t, x, z, dt) { const p = t.g.position, a = Math.atan2(x - p.x, z - p.z); let d = a - t.g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); t.g.rotation.y += d * Math.min(1, dt * 12); } // yumuşak dönüş
 function play(g, name, once) {
   const u = g.userData; if (!u.kenney || u.cur === name || !u.acts[name]) return;
   const a = u.acts[name]; if (once) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; }
@@ -1424,10 +1475,34 @@ function homeSpot() {
   const opts = S.b.filter(b => b.k !== 'duvar' && !isMine(b.k) && b.k !== 'tel'), b = opts[Math.floor(Math.random() * opts.length)], sz = T[b.k].sz;
   const [x, z] = cellCenter(b.x, b.z, sz); return new THREE.Vector3(x + (Math.random() - 0.5) * sz, 0, z + sz / 2 + 0.4 + Math.random() * 0.4);
 }
+// askerler sosyalleşir: ikişer sohbet (baloncuk + baş sallama), kamp ateşi başında oturma
+let socT = 2; const SOC_EMO = ['💬', '😂', '👍', '☕', '🎵', '❗', '🤝', '😄', '🍞', '⚽'];
+function socFree() { return walkers.filter(w => !w.st && w.g.parent && !UNITS[w.k].veh && !UNITS[w.k].air); }
+function socEnd(w) { w.st = null; w.from = w.g.position.clone(); w.to = homeSpot(); w.t = 0; if (w.bub) { w.bub.remove(); w.bub = null; } }
+function socBub(w, txt) { if (!w.bub) { w.bub = document.createElement('div'); w.bub.className = 'sbub'; $('labels').appendChild(w.bub); } w.bub.textContent = txt; w.bub.style.opacity = 1; w.bubT = 1.8; }
+function socialTick(dt, t) {
+  if ((socT -= dt) <= 0) { socT = rnd(2.5, 5); const fr = socFree();
+    const kamp = S.b.find(b => b.k === 'kamp' && !b.up?.yeni), kg = kamp && home.objs.get(kamp.id), atFire = walkers.some(w => w.st && w.fire);
+    if (kg && !atFire && fr.length >= 3 && Math.random() < 0.4) { // kamp ateşi: 3 asker oturur
+      const fp = kg.userData.fire ? homeIsland.worldToLocal(kg.userData.fire.getWorldPosition(new THREE.Vector3())).setY(0) : new THREE.Vector3(kg.position.x + 0.9, 0, kg.position.z + 0.9), grp = fr.sort(() => Math.random() - 0.5).slice(0, 3);
+      grp.forEach((w, i) => { const a = i / 3 * Math.PI * 2 + 0.5; w.st = 'go'; w.fire = true; w.dest = new THREE.Vector3(fp.x + Math.cos(a) * 0.62, 0, fp.z + Math.sin(a) * 0.62); w.look = fp; w.after = 'sit'; w.tt = rnd(12, 18); });
+    } else if (fr.length >= 2) { // ikili sohbet: en yakın arkadaşla ortada buluş
+      const a = fr[(Math.random() * fr.length) | 0]; let b = null, bd = 1e9; for (const o of fr) { if (o === a) continue; const d = o.g.position.distanceTo(a.g.position); if (d < bd) { bd = d; b = o; } }
+      if (b && bd < 9) { const m = a.g.position.clone().lerp(b.g.position, 0.5), dir = b.g.position.clone().sub(a.g.position).setY(0).normalize().multiplyScalar(0.33), tt = rnd(5, 9);
+        a.st = b.st = 'go'; a.fire = b.fire = false; a.dest = m.clone().sub(dir); b.dest = m.clone().add(dir); a.look = b.dest; b.look = a.dest; a.mate = b; b.mate = a; a.after = b.after = 'talk'; a.tt = b.tt = tt; a.spk = true; b.spk = false; a.swT = b.swT = 1.6; } } }
+  for (const w of walkers) { if (!w.st) continue; if (!w.g.parent) { socEnd(w); continue; } const p = w.g.position;
+    if (w.st === 'go') { const d = p.distanceTo(w.dest); if (d < 0.06) { w.st = w.after; play(w.g, w.after === 'sit' ? 'sit' : 'idle'); } else { const st = Math.min(d, dt * 0.9); p.addScaledVector(w.dest.clone().sub(p).normalize(), st); w.g.lookAt(w.dest.x, 0, w.dest.z); play(w.g, 'walk'); } continue; }
+    w.g.lookAt(w.look.x, 0, w.look.z); w.tt -= dt;
+    if (w.st === 'talk') { if (w.mate && (!w.mate.st || w.mate.mate !== w)) { socEnd(w); continue; }
+      if ((w.swT -= dt) <= 0) { w.swT = rnd(1.3, 2.2); w.spk = !w.spk; if (w.spk) { play(w.g, Math.random() < 0.75 ? 'emote-yes' : 'emote-no'); if (Math.random() < 0.6) socBub(w, SOC_EMO[(Math.random() * SOC_EMO.length) | 0]); } else play(w.g, 'idle'); } }
+    else if (w.st === 'sit' && Math.random() < dt * 0.15) socBub(w, ['🔥', '☕', '🎵', '😄', '🍞'][(Math.random() * 5) | 0]);
+    if (w.bub) { w.bubT -= dt; if (w.bubT <= 0) { w.bub.remove(); w.bub = null; } else { const [sx, sy] = toScreen(p.x, 1.25, p.z); setPos(w.bub, sx, sy); w.bub.style.opacity = Math.min(1, w.bubT * 2); } }
+    if (w.tt <= 0) { if (w.mate && w.mate.mate === w) socEnd(w.mate); socEnd(w); } }
+}
 function syncWalkers() {
   const list = []; for (const [k, n] of Object.entries(S.army)) for (let i = 0; i < n; i++) list.push(k);
   list.length = Math.min(list.length, 40);
-  while (walkers.length > list.length) homeIsland.remove(walkers.pop().g);
+  while (walkers.length > list.length) { const w = walkers.pop(); if (w.bub) w.bub.remove(); homeIsland.remove(w.g); }
   for (let i = 0; i < list.length; i++) { if (walkers[i] && walkers[i].k === list[i]) continue; if (walkers[i]) homeIsland.remove(walkers[i].g);
     const g = soldierModel(list[i]); homeIsland.add(g); const w = { k: list[i], g, from: homeSpot(), to: homeSpot(), t: Math.random(), sp: 0.12 + Math.random() * 0.08 }; g.position.copy(w.from); walkers[i] = w; }
 }
@@ -1566,7 +1641,7 @@ function sheet(b, soft) {
 function closeSheet() { sel = null; $('sheet').classList.remove('on'); $('upc').classList.remove('on'); abHide(); }
 // bina seçimi: altta ad + yuvarlak işlem düğmeleri (CoC tarzı). Tam panel yalnız düğmeden açılır.
 let abSig = '', abRow = null, abConfirm = 0;
-function abHide() { $('abar').classList.remove('on'); document.body.classList.remove('bsel'); abRow = null; abSig = ''; if (!EM) emPad(null); }
+function abHide() { if (RNG.g) RNG.g.visible = false; $('abar').classList.remove('on'); document.body.classList.remove('bsel'); abRow = null; abSig = ''; if (!EM) emPad(null); }
 function refreshSel(b) { if ($('sheet').classList.contains('on')) sheet(b); else if ($('abar').classList.contains('on')) abar(b); }
 function wallRow(b) { const W0 = S.b.filter(w => w.k === 'duvar'), at = (x, z) => W0.find(w => w.x === x && w.z === z), run = (dx, dz) => { const r = [b]; for (const s of [1, -1]) { let x = b.x + dx * s, z = b.z + dz * s, w; while ((w = at(x, z))) { r.push(w); x += dx * s; z += dz * s; } } return r; };
   const h = run(1, 0), v = run(0, 1); return h.length >= v.length ? h : v; }
@@ -1588,11 +1663,11 @@ function upDiffs(b) { const t = T[b.k], nb = { ...b, lv: b.lv + 1, up: null }, L
   if (b.k === 'hq' && b.lv < 8) L.push(`Çağ: ${HQ_TH[b.lv - 1].ad} → <b>${HQ_TH[b.lv].ad}</b>`, 'Yeni binalar ve bütün binalar için bir seviye daha açılır');
   return L; }
 // KM yükseltme şartı (rush engeli, Utku 02:16): KM N'de açılan her bina izin verilen sayıda kurulmuş ve Sv N olmalı;
-// duvarların %75'i Sv N, mayın/tuzak/tel kurulmuş (seviye şartı yok)
+// duvarların %50'si Sv N, mayın/tuzak/tel kurulmuş (seviye şartı yok)
 const LIGHT = { mayin: 1, tuzak: 1, tel: 1 };
 function hqReq() { const N = hqLv(), L = []; if (N >= HQMAX) return L;
   for (const k in MAXN) { const need = MAXN[k][N]; if (!need) continue; const bs = S.b.filter(b => b.k === k), ad = T[k].ad;
-    if (k === 'duvar') { const atN = bs.filter(b => b.lv >= N && !(b.up && !b.up.yeni)).length + (S.winv || []).filter(l => l >= N).length, n75 = Math.ceil(need * 0.75);
+    if (k === 'duvar') { const atN = bs.filter(b => b.lv >= N && !(b.up && !b.up.yeni)).length + (S.winv || []).filter(l => l >= N).length, n75 = Math.ceil(need * 0.5); /* duvar şartı %50 (v46, yönetim önerisi) */
       L.push({ k, ok: atN >= n75, txt: `${ad}: ${Math.min(atN, n75)}/${n75} tanesi Sv ${N}`, act: bs.length + (S.winv || []).length < n75 ? 'shop' : bs.find(b => b.lv < N) }); continue; }
     const n = bs.length;
     if (LIGHT[k]) { L.push({ k, ok: n >= need, txt: `${ad}: ${Math.min(n, need)}/${need} kurulu`, act: 'shop' }); continue; }
@@ -1614,8 +1689,19 @@ function upCard(b, list) { const row = list || (abRow && abRow.includes(b) ? abR
   B.append(btn('Vazgeç', 'x', close), btn(lock ? '🔒 Şartlar eksik' : `Yükselt ${ICON(row ? 'g' : t.r)}${fmt(cost)}`, 'go', () => { $('upc').classList.remove('on'); go(); }, lock || S[row ? 'g' : t.r] < cost || (sec && !freeWorker())));
   $('ucL').querySelectorAll('.rq').forEach(e => { const r = RQ[+e.dataset.i]; if (!r.ok) e.onclick = () => { sfx('click'); reqGo(r); }; });
   $('abar').classList.remove('on'); $('upc').classList.add('on'); }
+const RNG = { g: null }; // savunma menzili: seçilince zeminde halka
+function rangeShow(b) {
+  if (!RNG.g) { RNG.g = new THREE.Group(); RNG.g.renderOrder = 2; homeIsland.add(RNG.g); }
+  const t = b && T[b.k], r = t && (t.def ? t.def.range : t.mine ? t.mine.rad : 0);
+  if (!r) { RNG.g.visible = false; RNG.k = null; return; }
+  const key = b.k; if (RNG.k !== key) { RNG.k = key; for (const c of [...RNG.g.children]) { c.geometry.dispose(); RNG.g.remove(c); }
+    const col = t.def && t.def.air === 'only' ? '#7fc4ff' : t.mine ? '#ff9a6a' : '#ffffff', mn = (t.def && t.def.min) || 0;
+    const mk = (geo, c, op) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.renderOrder = 2; RNG.g.add(m); };
+    mk(new THREE.RingGeometry(mn, r, 64), col, 0.13); mk(new THREE.RingGeometry(r - 0.07, r, 64), col, 0.85);
+    if (mn) { mk(new THREE.CircleGeometry(mn, 40), '#ff4a3a', 0.16); mk(new THREE.RingGeometry(mn - 0.05, mn, 40), '#ff4a3a', 0.8); } }
+  const [cx, cz] = cellCenter(b.x, b.z, t.sz); RNG.g.position.set(cx, 0.06, cz); RNG.g.visible = true; RNG.b = b; }
 function abar(b, soft) {
-  if (W || EM) return; sel = b; const t = T[b.k], full = b.lv >= maxLvOf(b), cost = upCost(b), row = abRow && abRow.includes(b) ? abRow : null;
+  if (W || EM) return; sel = b; rangeShow(b); const t = T[b.k], full = b.lv >= maxLvOf(b), cost = upCost(b), row = abRow && abRow.includes(b) ? abRow : null;
   const rowCost = row ? row.filter(w => !w.up && w.lv < maxLvOf(w)).reduce((a, w) => a + upCost(w), 0) : 0;
   const sig = [b.id, b.lv, !!b.up, b.up ? fmtT(left(b)) : '', b.up ? rushCost(b) <= S.g : '', S[t.r] >= cost, row ? row.length + ':' + rowCost + ':' + (S.g >= rowCost) : '', abConfirm, Math.floor(b.st || 0) > 0, busy()].join();
   if (soft && sig === abSig) return; abSig = sig;
@@ -1629,6 +1715,7 @@ function abar(b, soft) {
   } else if (row) add('⬆️', 'Yükselt', () => upCard(b), 'go', !rowCost || S.g < Math.min(...row.filter(w => w.lv < maxLvOf(w)).map(upCost)), rowCost ? `${ICON('g')}${fmt(rowCost)}` : 'Dolu');
   else { const sec = upSec(b); add('⬆️', full ? 'Dolu' : b.k === 'hq' && !hqReady() ? '🔒 Yükselt' : 'Yükselt', () => upCard(b), 'go', full || (b.k !== 'hq' && (S[t.r] < cost || (sec && !freeWorker()))), full ? '' : `${ICON(t.r)}${fmt(cost)}${sec ? ' · ' + fmtT(sec) : ''}`); }
   if (t.prod && !b.up) add(t.prod.r === 'g' ? '🪙' : '🛢️', 'Topla', () => { collect(b); abar(b); }, 'yel', (b.st || 0) < 1);
+  if (b.k === 'lab' && !b.up?.yeni) add('🧪', 'Araştır', () => openLab(b), 'yel');
   const sp = { kisla: ['🎖️', 'Eğit'], kamp: ['⛺', 'Ordu'], garaj: ['🚙', 'Araç'], hq: ['🏛️', 'Çağ'] }[b.k]; if (sp) add(sp[0], sp[1], () => sheet(b), 'yel');
   if (b.k === 'duvar' && !row) add('↔️', 'Satır seç', () => { abRow = wallRow(b); abar(b); });
   if (b.k === 'duvar') { // bütün duvarları en düşükten başlayarak, paranın yettiği kadar (rush şartı için toplu yükseltme)
@@ -1693,9 +1780,9 @@ function shop(soft) {
   if (soft && sig === shopSig) return; shopSig = sig;
   for (const b of $('shopTabs').children) b.classList.toggle('on', b.dataset.t === shopTab);
   const L = $('shopList'); L.innerHTML = '';
-  if (shopTab === 'k' && (S.area || 0) < 2) { const a = (S.area || 0) + 1, need = AREA_HQ[a], c = AREA_COST[a];
+  if (shopTab === 'k' && (S.area || 0) < AREAS.length - 1) { const a = (S.area || 0) + 1, need = AREA_HQ[a], c = AREA_COST[a];
     const el = document.createElement('button'); el.className = 'item'; el.style.background = '#fff6d6'; el.disabled = h < need || S.g < c;
-    el.innerHTML = `<b>Yeni arazi</b><small>Adanın kenarındaki çalılığı temizle, bina alanı genişlesin.</small><small>${h < need ? `Komuta merkezi ${need}. seviyede açılır` : `${a}/2 genişleme`}</small><span class="c">${ICON('g')}<span>${fmt(c)}</span></span>`;
+    el.innerHTML = `<b>Yeni arazi</b><small>Adanın kenarındaki çalılığı temizle, bina alanı genişlesin.</small><small>${h < need ? `Komuta merkezi ${need}. seviyede açılır` : `${a}/${AREAS.length - 1} genişleme`}</small><span class="c">${ICON('g')}<span>${fmt(c)}</span></span>`;
     el.onclick = () => { if (S.g < c) return; S.g -= c; S.area = a; buildHomeFence(); sfx('build'); banner('Arazi genişledi!', 1.2); save(); hud(); shop(); };
     L.append(el); }
   for (const k of keys) {
@@ -1892,7 +1979,7 @@ function startRaid() {
   const share = (list, r, frac) => { for (const b of list) b.loot[r] += pool[r] * frac / list.length; };
   const hqb = bs.filter(b => b.k === 'hq'), kasa = bs.filter(b => b.k === 'kasa'), tank = bs.filter(b => b.k === 'tank');
   share(kasa.length ? kasa : hqb, 'g', 0.75); share(hqb, 'g', 0.25); share(tank.length ? tank : hqb, 'f', 0.75); share(hqb, 'f', 0.25);
-  homeIsland.visible = false; warIsland.visible = true; walkers.forEach(w => w.g.visible = false);
+  homeIsland.visible = false; warIsland.visible = true; walkers.forEach(w => { if (w.st) socEnd(w); w.g.visible = false; });
   for (const d of home.lbl.values()) d.style.display = 'none'; clearBubbles();
   const base = new Base(bs, warIsland, false, true);
   const lvl = 1 + Math.floor(S.tr / 70);
@@ -1903,7 +1990,7 @@ function startRaid() {
   const raider = RIVALS[Math.floor(Math.random() * RIVALS.length)];
   W = { def: true, E: { bs, level: lvl, name: raider + ' baskını', raider }, base, troops: [], shells: [], time: 120, started: true, loot: { g: 0, f: 0 }, army: {}, plan, sel: null, ended: false, stars: 0, hpbars: new Map(), field: new Map(), hqDead: false, speed: 1 };
   buildOcc(); W.dropFlash = 0;
-  $('home').style.display = 'none'; $('side').style.display = 'none'; $('bname').style.display = 'none'; $('war').classList.add('on'); $('wloot').style.display = 'none';
+  $('home').style.display = 'none'; $('side').style.display = 'none'; $('menuBtn').style.display = 'none'; $('bname').style.display = 'none'; $('war').classList.add('on'); $('wloot').style.display = 'none';
   troopBar(); warHud();
   camTarget.set(0, 0, 1); zoom = 1; resize(); placeCam();
   banner('Düşman baskını! Savunmaların çalışıyor', 1.8);
@@ -1912,7 +1999,7 @@ function startRaid() {
 const powOf = bs => Math.round(bs.reduce((a, b) => { const t = T[b.k]; return a + (t.def ? 10 * b.lv : t.mine ? 2 * b.lv : b.k === 'duvar' ? 0.4 * b.lv : b.k === 'tel' ? 0.3 * b.lv : 0); }, 0));
 const lootMul = (ep, mp) => clamp(Math.round(clamp(ep / Math.max(1, mp), 0.5, 1.5) * 20) / 20, 0.5, 1.5);
 function startWar(skipCost, camp, rev) {
-  const n = Object.values(S.army).reduce((a, b) => a + b, 0);
+  const n = Object.values(S.army).reduce((a, b) => a + b, 0) + (W && !W.def ? Object.values(W.army || {}).reduce((a, b) => a + b, 0) : 0); // sonraki rakipte ordu savaştan geri sayılır
   if (!n) { tip('Önce kışlada asker eğit.'); return; }
   if (W) { for (const k in W.army) S.army[k] = (S.army[k] || 0) + W.army[k]; endWarCleanup(); }
   cancelPlace(); closeSheet(); $('shop').classList.remove('on');
@@ -1927,19 +2014,24 @@ function startWar(skipCost, camp, rev) {
   if (camp === undefined && S.shield > Date.now()) { S.shield = 0; tip('Saldırdığın için kalkanın kalktı.'); }
   if (camp !== undefined) { E.camp = camp; E.name = CAMP[camp]; }
   for (const b of E.bs) { b.maxhp = hpOf(b); b.hp = b.maxhp; b.cd = rnd(0, 0.5); }
-  homeIsland.visible = false; warIsland.visible = true; walkers.forEach(w => w.g.visible = false);
+  homeIsland.visible = false; warIsland.visible = true; walkers.forEach(w => { if (w.st) socEnd(w); w.g.visible = false; });
   for (const d of home.lbl.values()) d.style.display = 'none'; clearBubbles();
   const base = new Base(E.bs, warIsland, true);
   const army = { ...S.army }; S.army = {};
   W = { strike: hqLv() >= 2 ? 1 + (hqLv() >= 5 ? 1 : 0) : 0, strikes: [], E, base, troops: [], shells: [], time: 180, time0: 180, started: false, loot: { g: 0, f: 0 }, army, sel: null, ended: false, stars: 0, hpbars: new Map(), field: new Map(), dropT: 0, hqDead: false };
   buildOcc();
-  $('home').style.display = 'none'; $('side').style.display = 'none'; $('bname').style.display = 'none'; $('war').classList.add('on'); $('wloot').style.display = '';
+  $('home').style.display = 'none'; $('side').style.display = 'none'; $('menuBtn').style.display = 'none'; $('bname').style.display = 'none'; $('war').classList.add('on'); $('wloot').style.display = '';
   troopBar(); warHud();
   camTarget.set(0, 0, 1); zoom = 1; resize(); placeCam();
   banner(`${E.name} · Seviye ${E.level || level}`, 1.6);
   $('wpow').innerHTML = `Güç ${E.pow} / sen ${E.myPow} · Ganimet <b style="color:${E.mul < 1 ? '#ff8a7a' : E.mul > 1 ? '#8be07a' : '#fff'}">×${E.mul}</b>`; $('wpow').style.display = '';
+  W.nextOk = camp === undefined && !rev; const nc = nextCost(); $('nextBtn').style.display = W.nextOk ? '' : 'none'; $('nextBtn').innerHTML = `Sonraki rakip ▸ ${ICON('g')}${fmt(nc)}`;
+  $('wpow').innerHTML += ` · Günlük ★ ${Math.min(5, sbNow())}/5`;
   tip('Asker seç, sonra kırmızı olmayan bir yere dokun. Basılı tutunca peş peşe bırakır.', 6);
 }
+const nextCost = () => 20 + 30 * hqLv(); // asker bırakmadan önce başka rakibe geç (CoC'deki gibi küçük ücret)
+$('nextBtn').onclick = () => { if (!W || W.started || !W.nextOk) return; const c = nextCost(); if (!TEST && S.g < c) { tip('Yeterli altın yok.'); return; } if (!TEST) S.g -= c; sfx('click'); startWar(true); };
+const sbNow = () => (S.sb && S.sb.d === today()) ? S.sb.n : 0; // günlük yıldız bonusu: günde 5 yıldız
 function buildOcc() {
   W.occ = new Array(GW * GD).fill(null);
   W.tel = new Set();
@@ -1988,8 +2080,8 @@ function deploy(k, wx, wz) {
 }
 function deployRaw(k, wx, wz) {
   W.army[k]--; const u = UNITS[k], g = soldierModel(k, W.def); g.position.set(wx, 0, wz); warIsland.add(g);
-  const mul = W.def ? 1 : troopMul(), t = { k, g, mul, hp: u.hp * mul, maxhp: u.hp * mul, cd: rnd(0, 0.3), target: null, wall: null, bob: Math.random() * 10 };
-  W.troops.push(t); W.started = true; puff(wx, 0.3, wz, '#e8e2cf', 0.3); sfx('deploy'); if (!W.def) buzz(8);
+  const mul = W.def ? 1 : troopMul() * ulMul(k), t = { k, g, mul, hp: u.hp * mul, maxhp: u.hp * mul, cd: rnd(0, 0.3), target: null, wall: null, bob: Math.random() * 10 };
+  W.troops.push(t); W.started = true; $('nextBtn').style.display = 'none'; puff(wx, 0.3, wz, '#e8e2cf', 0.3); sfx('deploy'); if (!W.def) buzz(8);
   if (!W.def) troopBar(); return true;
 }
 function destroy(b) {
@@ -2039,7 +2131,7 @@ function troopBar() {
   const end = document.createElement('button'); end.id = 'endBtn'; end.textContent = W.started ? 'Bitir' : 'Eve dön'; end.onclick = () => { sfx('click'); W.started ? finishWar() : abortWar(); }; bar.append(end);
 }
 function doStrike(x, z) {
-  if (!W.strike) return; W.strike--; W.started = true; sfx('click'); buzz(20);
+  if (!W.strike) return; W.strike--; W.started = true; $('nextBtn').style.display = 'none'; sfx('click'); buzz(20);
   const ring = new THREE.Mesh(new THREE.RingGeometry(1.9, 2.2, 32), new THREE.MeshBasicMaterial({ color: '#ff3b2f', transparent: true, opacity: 0.8, side: THREE.DoubleSide }));
   ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.08, z); warIsland.add(ring);
   W.strikes.push({ x, z, t: 1.1, ring, n: 0 }); W.sel = null; troopBar();
@@ -2082,7 +2174,7 @@ function stepWar(dt) {
     const rng = goal === t.target ? u.range : Math.min(u.range, 0.9);
     if (rectDist(p, goal) <= rng) {
       // saldır
-      const [gx, gz] = cellCenter(goal.x, goal.z, T[goal.k].sz); t.g.lookAt(gx, 0, gz);
+      const [gx, gz] = cellCenter(goal.x, goal.z, T[goal.k].sz); faceTo(t, gx, gz, dt);
       t.cd -= dt; if (t.cd <= 0) { t.cd = u.rate;
         if (t.k === 'istih') { boom(p.x, 0.4, p.z, 0.8); for (const b of alive()) if (rectDist(p, b) < 1.4) damage(b, (b.k === 'duvar' ? u.dmg : u.dmg * 0.15) * t.mul); t.dead = true; continue; }
         damage(goal, u.dmg * t.mul);
@@ -2105,15 +2197,15 @@ function stepWar(dt) {
     else { const o = W.occ[bi]; if (o && o.k === 'duvar' && o !== t.target) { t.wall = o; continue; } tx = (bi % GW) + 0.5 - GW / 2; tz = ((bi / GW) | 0) + 0.5 - GD / 2; }
     const onTel = W.tel.has(cz * GW + cx), dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz) || 1, step = u.sp * dt * (onTel ? 0.45 : 1);
     p.x += dx / d * Math.min(step, d); p.z += dz / d * Math.min(step, d);
-    t.g.lookAt(tx, 0, tz);
+    faceTo(t, tx, tz, dt);
     play(t.g, t.k === 'istih' ? 'sprint' : 'walk');
     t.bob += dt * 10; const w = Math.sin(t.bob) * 0.08; t.g.userData.legs[0].position.z = w; t.g.userData.legs[1].position.z = -w; t.g.userData.body.position.y = Math.abs(w) * 0.4;
   }
   // ayrışma: askerler üst üste binmesin
   const live = W.troops.filter(t => !t.dead);
-  for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) { const a = live[i].g.position, b = live[j].g.position, dx = b.x - a.x, dz = b.z - a.z, d2 = dx * dx + dz * dz; if (d2 < 0.12 && d2 > 1e-6) { const d = Math.sqrt(d2), push = (0.35 - d) * 0.5; a.x -= dx / d * push; a.z -= dz / d * push; b.x += dx / d * push; b.z += dz / d * push; } }
+  for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) { const a = live[i].g.position, b = live[j].g.position, dx = b.x - a.x, dz = b.z - a.z, d2 = dx * dx + dz * dz; if (d2 < 0.22 && d2 > 1e-6) { const d = Math.sqrt(d2), push = (0.47 - d) * 0.35; a.x -= dx / d * push; a.z -= dz / d * push; b.x += dx / d * push; b.z += dz / d * push; } }
   // ölenleri kaldır
-  for (const t of W.troops) { if (t.g.userData.mixer) t.g.userData.mixer.update(dt); if (t.g.userData.rotor) { t.g.userData.rotor.rotation.y += dt * 25; t.g.userData.hull.position.y = 2.3 + Math.sin(W.time * 3 + t.bob) * 0.08; if (t.dead && !t.gone) { t.g.userData.hull.position.y -= dt * 3; t.dieT = (t.dieT || 0) + dt; if (t.dieT < 0.7) continue; boom(t.g.position.x, 0.3, t.g.position.z, 0.9); } } if (t.dead && !t.gone) { if (t.g.userData.kenney && t.k !== 'istih') { t.dieT = (t.dieT || 0) + dt; play(t.g, 'die', true); if (t.dieT < 1.4) continue; } t.gone = true; warIsland.remove(t.g); } }
+  for (const t of W.troops) { hpBar(t); if (t.g.userData.mixer) t.g.userData.mixer.update(dt); if (t.g.userData.rotor) { t.g.userData.rotor.rotation.y += dt * 25; t.g.userData.hull.position.y = 2.3 + Math.sin(W.time * 3 + t.bob) * 0.08; if (t.dead && !t.gone) { t.g.userData.hull.position.y -= dt * 3; t.dieT = (t.dieT || 0) + dt; if (t.dieT < 0.7) continue; boom(t.g.position.x, 0.3, t.g.position.z, 0.9); } } if (t.dead && !t.gone) { if (t.g.userData.kenney && t.k !== 'istih') { t.dieT = (t.dieT || 0) + dt; play(t.g, 'die', true); if (t.dieT < 1.4) continue; } t.gone = true; warIsland.remove(t.g); } }
   // savunmalar
   for (const b of W.E.bs) {
     if (b.dead) continue; const g = W.base.objs.get(b.id); if (!g) continue;
@@ -2157,13 +2249,14 @@ function finishWar() {
   if (W.E.rev) { if (win) bonus = addRes('g', Math.round(gotG * 0.5) + 200); S.rev = null; }
   if (ci !== undefined) { dtr = 0; if (win) { if (!S.camp[ci]) bonus = addRes('g', campReward(ci)); S.camp[ci] = Math.max(S.camp[ci] || 0, st); } }
   S.tr = Math.max(0, S.tr + dtr); lgCheck();
+  let sbTxt = ''; if (ci === undefined && st > 0) { const was = sbNow(); S.sb = { d: today(), n: was + st }; if (was < 5 && was + st >= 5) { const bg = addRes('g', 600 * hqLv()), bf = addRes('f', 600 * hqLv()); sbTxt = `<div style="width:100%;font:800 13px Nunito">⭐ Günlük yıldız bonusu! ${ICON('g')}+${fmt(bg)} ${ICON('f')}+${fmt(bf)}</div>`; } else if (was < 5) sbTxt = `<div style="width:100%;font:700 12px Nunito">Günlük yıldız: ${Math.min(5, was + st)}/5</div>`; }
   // kullanılmayan askerler geri döner, kullanılanlar gider
   returnArmy();
   save();
   $('rTitle').textContent = win ? 'Zafer!' : 'Yenilgi';
   [...$('rStars').children].forEach((e, i) => { e.classList.toggle('on', i < st); e.style.animationDelay = (0.25 + i * 0.3) + 's'; });
-  $('rPct').textContent = `Yıkım %${pct()}`;
-  $('rLoot').innerHTML = `<span>${ICON('g')}+${fmt(gotG)}</span><span>${ICON('f')}+${fmt(gotF)}</span><span><span class="ic t s"></span>${dtr >= 0 ? '+' : ''}${dtr}</span>` + (bonus ? `<div style="width:100%;font:800 13px Nunito">${W.E.rev ? 'İntikam alındı! Bonus' : 'Ada fethedildi! Ödül'} ${ICON('g')} +${fmt(bonus)}</div>` : '');
+  $('rPct').textContent = `Yıkım %${pct()}`; W.sbTxt = sbTxt;
+  $('rLoot').innerHTML = `<span>${ICON('g')}+${fmt(gotG)}</span><span>${ICON('f')}+${fmt(gotF)}</span><span><span class="ic t s"></span>${dtr >= 0 ? '+' : ''}${dtr}</span>` + (bonus ? `<div style="width:100%;font:800 13px Nunito">${W.E.rev ? 'İntikam alındı! Bonus' : 'Ada fethedildi! Ödül'} ${ICON('g')} +${fmt(bonus)}</div>` : ''); if (W.sbTxt) $('rLoot').insertAdjacentHTML('beforeend', W.sbTxt);
   { // savaş raporu: gönderilen/kaybedilen asker, yıkılan bina, süre (yalnız yazı, çizim yükü yok)
     const sent = {}, lost = {}; for (const t of W.troops) { sent[t.k] = (sent[t.k] || 0) + 1; if (t.dead) lost[t.k] = (lost[t.k] || 0) + 1; }
     const all = W.E.bs.filter(b => b.k !== 'duvar' && !isMine(b.k) && b.k !== 'tel'), dn = all.filter(b => b.dead).length, used = Math.max(0, Math.round((W.time0 || 180) - W.time));
@@ -2207,7 +2300,7 @@ function goHome() {
   returnArmy(); endWarCleanup();
   warIsland.visible = false; homeIsland.visible = true;
   for (const d of home.lbl.values()) d.style.display = '';
-  $('home').style.display = ''; $('side').style.display = ''; $('bname').style.display = ''; $('war').classList.remove('on'); $('result').classList.remove('on');
+  $('home').style.display = ''; $('side').style.display = ''; $('menuBtn').style.display = ''; $('bname').style.display = ''; $('war').classList.remove('on'); $('result').classList.remove('on');
   syncWalkers(); walkers.forEach(w => w.g.visible = true); hud(); save();
 }
 $('rOk').onclick = () => { sfx('click'); goHome(); };
@@ -2373,7 +2466,7 @@ const ACH = [
   ['hq', 'Büyük komutan', 'Komuta merkezini 4. seviyeye çıkar', () => hqLv(), 4, 1500],
   ['sefer', 'Kâşif', '3 sefer adası fethet', () => S.camp.length, 3, 800],
   ['sefer2', 'Amiral', 'Bütün sefer adalarını fethet', () => S.camp.length, 12, 5000],
-  ['arazi', 'Toprak sahibi', 'Bütün araziyi aç', () => S.area || 0, 2, 1000],
+  ['arazi', 'Toprak sahibi', 'Bütün araziyi aç', () => S.area || 0, AREAS.length - 1, 1000],
   ['topla', 'Hasat', '10.000 kaynak topla', () => ST().col || 0, 10000, 700],
 ];
 function achReady() { return ACH.filter(a => !S.ach[a[0]] && a[3]() >= a[4]); }
@@ -2548,7 +2641,7 @@ cv.addEventListener('pointermove', e => {
   const s = (cam.right - cam.left) / innerWidth;
   const right = new THREE.Vector3(1, 0, -1).normalize(), fwd = new THREE.Vector3(-1, 0, -1).normalize();
   camTarget.addScaledVector(right, -dx * s).addScaledVector(fwd, dy * s * 1.25);
-  camTarget.x = clamp(camTarget.x, -12, 12); camTarget.z = clamp(camTarget.z, -11, 11); placeCam();
+  camTarget.x = clamp(camTarget.x, -15, 15); camTarget.z = clamp(camTarget.z, -13, 13); placeCam();
 });
 cv.addEventListener('pointerup', e => {
   pts.delete(e.pointerId); const wasHold = holding && holding.dropping; holding = null;
@@ -2607,13 +2700,23 @@ function loop(ts) {
 }
 setTimeout(applyGfx, 0);
 let buildT = 0, uiAcc = 0;
+function openLab(b) { if (!b) b = S.b.find(x => x.k === 'lab'); const LL = labLv(), now = Date.now(), r = S.res;
+  const rows = Object.keys(UNITS).map(k => { const u = UNITS[k], L = ulv(k), nx = L + 1, lock = unitLocked(k), cap = Math.min(UL_MAX, LL + 1), c = resCost(k, nx);
+    const st = r && r.k === k ? `<b style="color:#2f8a2a">Araştırılıyor · ${fmtT(Math.max(0, (r.end - now) / 1000))}</b>` : L >= UL_MAX ? '<b>En üst seviye</b>' : nx > cap ? `<span class="draft">Laboratuvar ${nx - 1} gerekir</span>` : lock ? '<span class="draft">Önce birimi aç</span>' :
+      `<button class="go" data-rs="${k}" ${r || S.f < c ? 'disabled' : ''}>${ICON('f')}${fmt(c)} · ${fmtT(resSec(nx))}</button>`;
+    return `<div class="set"><span><b>${u.ad}</b> · Sv ${L}<br><span class="draft">Can ${Math.round(u.hp * ulMul(k))} · Hasar ${Math.round(u.dmg * ulMul(k))}</span></span>${st}</div>`; }).join('');
+  info(`Laboratuvar (Seviye ${LL})`, (r ? `<div class="draft" style="margin-bottom:6px">Aynı anda tek araştırma. <button class="x" id="rsNow">Hemen bitir · ${ICON('g')}${fmt(Math.ceil((r.end - now) / 1000) * 2)}</button></div>` : '<div class="draft" style="margin-bottom:6px">Her seviye birimin canını ve hasarını %12 artırır.</div>') + rows);
+  document.querySelectorAll('[data-rs]').forEach(e => e.onclick = () => { const k = e.dataset.rs, nx = ulv(k) + 1, c = resCost(k, nx); if (S.res || S.f < c) return; S.f -= c; S.res = { k, L: nx, end: Date.now() + resSec(nx) * 1000 }; sfx('build'); save(); hud(); resCheck(); openLab(b); });
+  if ($('rsNow')) $('rsNow').onclick = () => { const g = Math.ceil((S.res.end - Date.now()) / 1000) * 2; if (S.g < g) { tip('Yeterli altın yok.'); return; } S.g -= g; S.res.end = 0; resCheck(); hud(); openLab(b); };
+}
+function resCheck() { const r = S.res; if (!r || Date.now() < r.end) return; S.ul = S.ul || {}; S.ul[r.k] = Math.max(ulv(r.k), r.L); S.res = null; save(); tip(`🧪 Araştırma bitti: ${UNITS[r.k].ad} seviye ${S.ul[r.k]}!`); sfx('build'); }
 function wrkUI() { const fw = workers() - busy(); let t = ''; if (fw <= 0 && !TEST) { const ups = S.b.filter(b => b.up); if (ups.length) t = ' · ' + fmtT(Math.min(...ups.map(left))); } const wt = `${Math.max(0, fw)}/${workers()}${t}`; if ($('wrk').textContent !== wt) $('wrk').textContent = wt; } // işçiler doluyken ilk boşalma süresi
 let wrkT = 0, hqRdy = null;
 function hqWatch() { const hq = S.b.find(b => b.k === 'hq'); const r = !!hq && !hq.up && hq.lv < HQMAX && hqReady(); // şartlar tamamlandığı an haber ver (açılışta değil)
   if (r && hqRdy === false) { tip('✔ Bütün şartlar tamam: Komuta merkezi yükseltilebilir!'); sfx('build'); }
   hqRdy = r; }
 function tick(dt, noRender) {
-  if ((wrkT -= dt) <= 0) { wrkT = 1; if (!W) { wrkUI(); hqWatch(); } }
+  if ((wrkT -= dt) <= 0) { wrkT = 1; resCheck(); if (!W) { wrkUI(); hqWatch(); } }
   stepCamFly(dt);
   simT += dt; const t = simT;
   acc += dt; saveAcc += dt;
@@ -2632,7 +2735,9 @@ function tick(dt, noRender) {
       if (u.pop < 1) { u.pop = Math.min(1, u.pop + dt * 2.5); const p = u.pop; g.scale.setScalar(Math.max(base * (1 + Math.sin(p * Math.PI) * 0.15) * (p < 0.3 ? p / 0.3 : 1), 0.01)); } else if (u.sq > 0) { u.sq = Math.max(0, u.sq - dt * 3.5); const k = Math.sin(u.sq * Math.PI * 2) * u.sq * 0.12; g.scale.set(base * (1 - k * 0.5), base * (1 + k), base * (1 - k * 0.5)); } else g.scale.setScalar(base);
       if (!reduce) animIdle(u, t, b.id);
     }
+    socialTick(dt, t); if (RNG.g && RNG.g.visible) { const b = RNG.b; if (!b || !S.b.includes(b) || !$('abar').classList.contains('on')) RNG.g.visible = false; else { const [cx, cz] = cellCenter(b.x, b.z, T[b.k].sz); RNG.g.position.x = cx; RNG.g.position.z = cz; } }
     for (const w of walkers) {
+      if (w.st) { if (w.g.userData.mixer) w.g.userData.mixer.update(dt * 0.8); continue; } // sosyal durumdaki asker kendi işini yapıyor
       w.t += dt * w.sp / Math.max(w.from.distanceTo(w.to), 0.5) * 3;
       if (w.t >= 1) { w.t = 0; w.from = w.to; w.to = homeSpot(); }
       w.g.position.lerpVectors(w.from, w.to, w.t); w.g.lookAt(w.to.x, 0, w.to.z);
@@ -2659,7 +2764,7 @@ function animIdle(u, t, id) {
 }
 
 if (saveFixed) setTimeout(() => { tip('Kayıt onarıldı.', 5); save(); }, 1500);
-window.__oyun = { get S() { return S; }, get W() { return W; }, renderer, sun, scene, loop, AWAY, exportCode, importCode, doStrike, cellCenter, shop, startPlace, sheet, ok: () => $('pOk').click(), startWar, deploy, finishWar, goHome, collect, train, tick, startRaid, daylight: () => daylight(), get cam() { return cam; }, T, home: () => home };
+window.__oyun = { walkers, syncWalkers, openLab, camTarget, zoomTo: z => { zoom = z; resize(); placeCam(); }, get S() { return S; }, get W() { return W; }, renderer, sun, scene, loop, AWAY, exportCode, importCode, doStrike, cellCenter, shop, startPlace, sheet, ok: () => $('pOk').click(), startWar, deploy, finishWar, goHome, collect, train, tick, startRaid, daylight: () => daylight(), get cam() { return cam; }, T, home: () => home };
 function showName() { $('bname').textContent = (S.base || 'Üssüm') + ' · ' + myName(); $('bname').style.display = W ? 'none' : ''; }
 showName();
 // geri dönüş özeti: yokken biriken kaynak ve eğitilen asker
