@@ -1457,7 +1457,7 @@ function hud() {
     if (full && !fullWarned[r] && !W) { fullWarned[r] = true; tip(`${nm} deposu dolu! ${hint} kur ya da yükselt.`); }
     if (!full && S[r] < c * 0.9) fullWarned[r] = false;
   }
-  $('trophy').textContent = S.tr; $('wrk').textContent = `${workers() - busy()}/${workers()}`;
+  $('trophy').textContent = S.tr; wrkUI();
   const n = Object.values(S.army).reduce((a, b) => a + b, 0);
   $('army').textContent = `${armyUsed() - S.q.reduce((a, k) => a + UNITS[k].space, 0)}/${armyCapOf(S.b)}` + (S.q.length ? ` +${S.q.length}` : '');
   if (TEST) { $('gold').textContent = $('fuel').textContent = '∞'; $('gcap').textContent = $('fcap').textContent = ''; $('gfill').style.width = $('ffill').style.width = '100%'; }
@@ -2579,7 +2579,10 @@ function loop(ts) {
 }
 setTimeout(applyGfx, 0);
 let buildT = 0, uiAcc = 0;
+function wrkUI() { const fw = workers() - busy(); let t = ''; if (fw <= 0 && !TEST) { const ups = S.b.filter(b => b.up); if (ups.length) t = ' · ' + fmtT(Math.min(...ups.map(left))); } const wt = `${Math.max(0, fw)}/${workers()}${t}`; if ($('wrk').textContent !== wt) $('wrk').textContent = wt; } // işçiler doluyken ilk boşalma süresi
+let wrkT = 0;
 function tick(dt, noRender) {
+  if ((wrkT -= dt) <= 0) { wrkT = 1; if (!W) wrkUI(); }
   stepCamFly(dt);
   simT += dt; const t = simT;
   acc += dt; saveAcc += dt;
