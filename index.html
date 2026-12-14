@@ -1383,7 +1383,7 @@ Promise.all([loadGLB('models/kisi/character-soldier.glb'), loadGLB('models/kisi/
   if (gun) KM.gun = gun.scene;
   if (tree) { KM.tree = tree.scene; const bb = new THREE.Box3().setFromObject(tree.scene); const sc = 2.6 / (bb.max.y - bb.min.y);
     for (const t of trees) { t.clear(); const m = tree.scene.clone(); m.scale.setScalar(sc * rnd(0.85, 1.2)); m.rotation.y = rnd(0, 6); m.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } }); t.add(m); } }
-  if (sol) { walkers.forEach(w => homeIsland.remove(w.g)); walkers.length = 0; syncWalkers(); }
+  if (sol) { walkers.forEach(w => { if (w.bub) w.bub.remove(); homeIsland.remove(w.g); }); walkers.length = 0; syncWalkers(); }
 });
 const tintCache = {};
 function tinted(m, hex) { const k = m.uuid + hex; if (!tintCache[k]) { tintCache[k] = m.clone(); tintCache[k].color.multiply(new THREE.Color(hex)); } return tintCache[k]; }
@@ -1481,7 +1481,9 @@ let socT = 2; const SOC_EMO = ['💬', '😂', '👍', '☕', '🎵', '❗', '�
 function socFree() { return walkers.filter(w => !w.st && w.g.parent && !UNITS[w.k].veh && !UNITS[w.k].air); }
 function socEnd(w) { w.st = null; w.from = w.g.position.clone(); w.to = homeSpot(); w.t = 0; if (w.bub) { w.bub.remove(); w.bub = null; } }
 function socBub(w, txt) { if (!w.bub) { w.bub = document.createElement('div'); w.bub.className = 'sbub'; $('labels').appendChild(w.bub); } w.bub.textContent = txt; w.bub.style.opacity = 1; w.bubT = 1.8; }
+let socGC = 0;
 function socialTick(dt, t) {
+  if ((socGC -= dt) <= 0) { socGC = 1; for (const el of document.querySelectorAll('.sbub')) if (!walkers.some(w => w.bub === el)) el.remove(); } // sahipsiz baloncuk kalmasın
   if ((socT -= dt) <= 0) { socT = rnd(2.5, 5); const fr = socFree();
     const kamp = S.b.find(b => b.k === 'kamp' && !b.up?.yeni), kg = kamp && home.objs.get(kamp.id), atFire = walkers.some(w => w.st && w.fire);
     if (kg && !atFire && fr.length >= 3 && Math.random() < 0.4) { // kamp ateşi: 3 asker oturur
@@ -1504,7 +1506,7 @@ function syncWalkers() {
   const list = []; for (const [k, n] of Object.entries(S.army)) for (let i = 0; i < n; i++) list.push(k);
   list.length = Math.min(list.length, 40);
   while (walkers.length > list.length) { const w = walkers.pop(); if (w.bub) w.bub.remove(); homeIsland.remove(w.g); }
-  for (let i = 0; i < list.length; i++) { if (walkers[i] && walkers[i].k === list[i]) continue; if (walkers[i]) homeIsland.remove(walkers[i].g);
+  for (let i = 0; i < list.length; i++) { if (walkers[i] && walkers[i].k === list[i]) continue; if (walkers[i]) { if (walkers[i].bub) walkers[i].bub.remove(); homeIsland.remove(walkers[i].g); }
     const g = soldierModel(list[i]); homeIsland.add(g); const w = { k: list[i], g, from: homeSpot(), to: homeSpot(), t: Math.random(), sp: 0.12 + Math.random() * 0.08 }; g.position.copy(w.from); walkers[i] = w; }
 }
 syncWalkers();
