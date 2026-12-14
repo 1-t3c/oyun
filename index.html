@@ -1800,6 +1800,14 @@ function autoLayout() {
   rest.forEach((b, i) => { const t = i / Math.max(1, rest.length), per = 2 * ((A[2] - A[0]) + (A[3] - A[1])) * t, w = A[2] - A[0] - 2, h = A[3] - A[1] - 2; let x, z;
     const d = per % (2 * (w + h)); if (d < w) { x = A[0] + 1 + d; z = A[1] + 1; } else if (d < w + h) { x = A[2] - 1; z = A[1] + 1 + d - w; } else if (d < 2 * w + h) { x = A[2] - 1 - (d - w - h); z = A[3] - 1; } else { x = A[0] + 1; z = A[3] - 1 - (d - 2 * w - h); }
     near(b, x, z); });
+  if (bs.some(b => !pos.has(b))) { // halka düzeni sığmadı: sıkı yerleşim (merkezden dışa, büyükten küçüğe), duvarlar kalan halka hücrelerine, sığmayan duvar depoya
+    occ.clear(); pos.clear(); wpos.length = 0;
+    const order = [...bs].sort((a, b) => (b === hq) - (a === hq) || (T[b.k].def ? 1 : 0) - (T[a.k].def ? 1 : 0) || T[b.k].sz - T[a.k].sz);
+    for (const b of order) near(b, cx, cz);
+    let x0 = 99, z0 = 99, x1 = 0, z1 = 0; for (const [b, [x, z]] of pos) { const sz = T[b.k].sz; x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x + sz); z1 = Math.max(z1, z + sz); }
+    for (const m of [1, 2, 3]) { const a0 = x0 - m, b0 = z0 - m, a1 = x1 + m - 1, b1 = z1 + m - 1, cells = [];
+      for (let x = a0; x <= a1; x++) cells.push([x, b0], [x, b1]); for (let z = b0 + 1; z < b1; z++) cells.push([a0, z], [a1, z]);
+      for (const [x, z] of cells) { if (wpos.length >= wl.length) break; if (fits(x, z, 1)) { occ.add(x + ',' + z); wpos.push([x, z]); } } } }
   const miss = bs.find(b => !pos.has(b)); if (miss) { tip(`Otomatik düzen için yer yetmedi (${T[miss.k].ad}). Üs alanını genişletmeyi dene.`); return; }
   for (const [b, [x, z]] of pos) { b.x = x; b.z = z; home.move(b); }
   for (const w of walls) emWallDel(w); S.winv = wl.slice(wpos.length); for (let i = 0; i < wpos.length; i++) { const nb = { id: S.nid++, k: 'duvar', x: wpos[i][0], z: wpos[i][1], lv: wl[i] }; S.b.push(nb); home.spawn(nb, false); }
