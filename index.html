@@ -398,6 +398,7 @@ const GW = 34, GD = 28; const GSX = 3, GSZ = 2; // v46: ızgara 28×24 → 34×2
 const cntAll = k => cnt(S.b, k) + (k === 'duvar' ? (S.winv || []).length : 0);
 const LH = { lab: 2.5, tuzak: 0.4, isci: 1.6, ucak: 1.8, tel: 0.6, kamp: 1.4, garaj: 2.3, hq: 4.9, maden: 2.36, pompa: 2.75, kasa: 2.4, tank: 2.8, mg: 1.3, kule: 4.1, havan: 1.9, kisla: 2.6, duvar: 1.2, mayin: 0.5 }; // bina boyları (iskele ve etiket için; üs çizilmeden önce tanımlı olmalı)
 const isMine = k => k === 'mayin' || k === 'tuzak';
+const noShadow = g => g.traverse(o => { if (o.isMesh) { o.castShadow = false; o.userData.nosh = 1; } }); // v47.2: mayın/tel gölge atmaz
 const AREAS = [[7, 5, 27, 23], [5, 3, 29, 25], [3, 2, 31, 26], [0, 0, 34, 28]];
 const AREA_COST = [0, 1000, 5000, 20000], AREA_HQ = [0, 2, 4, 6];
 // r: hangi kaynakla alınır (g altın, f petrol). cat: dükkân sekmesi.
@@ -646,7 +647,7 @@ function bakeBuilding(g) {
   g.updateMatrixWorld(true); const inv = g.matrixWorld.clone().invert();
   for (const ms of by.values()) { if (ms.length < 2) continue; const gs = [];
     for (const m of ms) { const gg = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); for (const a of Object.keys(gg.attributes)) if (!['position', 'normal'].includes(a)) gg.deleteAttribute(a); gg.applyMatrix4(inv.clone().multiply(m.matrixWorld)); gs.push(gg); }
-    const mg = mergeGeometries(gs); if (!mg) continue; for (const m of ms) g.remove(m); const o = new THREE.Mesh(mg, ms[0].material); mg.computeBoundingSphere(); o.castShadow = mg.boundingSphere.radius >= 0.35 && ms[0].material.isMeshStandardMaterial; o.receiveShadow = true; g.add(o); }
+    const mg = mergeGeometries(gs); if (!mg) continue; for (const m of ms) g.remove(m); const o = new THREE.Mesh(mg, ms[0].material); mg.computeBoundingSphere(); o.castShadow = mg.boundingSphere.radius >= 0.35 && ms[0].material.isMeshStandardMaterial && !ms[0].userData.nosh; if (ms[0].userData.nosh) o.userData.nosh = 1; o.receiveShadow = true; g.add(o); }
 }
 function fence(parent, A, th) {
   const f = new THREE.Group(); parent.add(f); const [PC, RC] = th ? th.fence : ['#8b5a2b', '#a06a35'], tall = th && HQ_TH.indexOf(th) >= 3 ? 1.25 : 0.9;
@@ -829,9 +830,9 @@ const B = {
     g.userData.gun = gun; g.userData.muzzle = new THREE.Vector3(0, 1.6, 0.8);
   },
   mayin(g, b, en) {
-    mesh(cyl(0.32, 0.36, 0.1, 16), '#4b4b3a', 0, 0.06, 0, g, metal('#4d4d3d')).userData.mine = 1;
+    mesh(cyl(0.26, 0.3, 0.07, 16), '#8a8462', 0, 0.045, 0, g, metal('#8a8462')).userData.mine = 1; // v47.2: açık renk, gölgesiz
     mesh(cyl(0.08, 0.08, 0.08, 10), '#d63a3a', 0, 0.14, 0, g).userData.mine = 1;
-    if (en) g.visible = false;
+    noShadow(g); if (en) g.visible = false;
   },
   tuzak(g, b, en) {
     mesh(cyl(0.4, 0.44, 0.12, 6), '#3d4a2a', 0, 0.07, 0, g, metal('#3d4a2a')).userData.trap = 1;
@@ -866,7 +867,7 @@ const B = {
   tel(g, b) {
     for (const x of [-0.42, 0.42]) mesh(rbox(0.08, 0.6, 0.08, 0.02), '#7a5a3a', x, 0.3, 0, g).userData.post = 1;
     for (let i = 0; i < 3; i++) { const c = mesh(gc.coil ||= new THREE.TorusGeometry(0.2, 0.02, 4, 10), '#8d939a', -0.3 + i * 0.3, 0.24, 0, g, metal('#9aa0a6')); c.rotation.y = Math.PI / 2; c.userData.coil = 1; }
-    mesh(rbox(0.9, 0.02, 0.02, 0.01), '#8d939a', 0, 0.45, 0, g, metal('#9aa0a6'));
+    mesh(rbox(0.9, 0.02, 0.02, 0.01), '#8d939a', 0, 0.45, 0, g, metal('#9aa0a6')); noShadow(g);
   },
   kamp(g, b) {
     mesh(rbox(3.8, 0.1, 3.8, 0.05), '#b39a6a', 0, 0.05, 0, g);
@@ -1134,9 +1135,9 @@ const ERA_SMALL = {
   tel(g, era) { if (era < 5) return; hideIf(g, 'post'); const pc = eraWall(era);
     for (const x of [-0.42, 0.42]) { mesh(rbox(0.12, era >= 6 ? 0.85 : 0.65, 0.12, 0.02), pc, x, era >= 6 ? 0.42 : 0.32, 0, g, era === 6 ? metal(pc) : null); if (era >= 7) mesh(sph(0.06, 8, 6), '#x', x, era >= 6 ? 0.9 : 0.7, 0, g, eraAcc(era)); }
     if (era === 6) mesh(rbox(0.78, 0.55, 0.02, 0.005), '#9aa6b2', 0, 0.42, 0, g, new THREE.MeshStandardMaterial({ color: '#9aa6b2', metalness: 0.5, roughness: 0.4, transparent: true, opacity: 0.45 }));
-    if (era >= 7) { hideIf(g, 'coil'); for (const y of [0.25, 0.45, 0.65]) mesh(rbox(0.74, 0.025, 0.025, 0.005), '#x', 0, y, 0, g, era === 7 ? glow('#ff4a3a') : glow('#ffd66a')); } },
-  mayin(g, era) { if (era < 5) return; hideIf(g, 'mine'); mesh(rbox(0.55, 0.08, 0.55, 0.03), era >= 7 ? '#e9edf0' : '#4d4d3d', 0, 0.05, 0, g, era < 7 ? metal('#4d4d3d') : null);
-    mesh(cyl(0.1, 0.1, 0.05, 10), '#x', 0, 0.11, 0, g, era >= 7 ? eraAcc(era) : glow('#ff3a3a')); },
+    if (era >= 7) { hideIf(g, 'coil'); for (const y of [0.25, 0.45, 0.65]) mesh(rbox(0.74, 0.025, 0.025, 0.005), '#x', 0, y, 0, g, era === 7 ? glow('#ff4a3a') : glow('#ffd66a')); } noShadow(g); },
+  mayin(g, era) { if (era < 5) return; hideIf(g, 'mine'); mesh(rbox(0.46, 0.06, 0.46, 0.03), era >= 7 ? '#e9edf0' : '#8a8462', 0, 0.04, 0, g, era < 7 ? metal('#8a8462') : null);
+    mesh(cyl(0.1, 0.1, 0.05, 10), '#x', 0, 0.09, 0, g, era >= 7 ? eraAcc(era) : glow('#ff3a3a')); noShadow(g); },
   tuzak(g, era) { if (era < 4) return; hideIf(g, 'trap');
     if (era < 6) for (const [x, z] of [[-0.22, -0.22], [0.22, -0.22], [0, 0.2]]) mesh(new THREE.ConeGeometry(0.2, 0.42, 4), era === 4 ? '#b35a40' : '#6c706c', x, 0.21, z, g).rotation.y = Math.PI / 4;
     else { const c = era >= 8 ? '#e2b23a' : era === 7 ? '#eef1f3' : '#5f6d7a'; for (let i = 0; i < 3; i++) { const bm = mesh(rbox(0.7, 0.08, 0.08, 0.02), c, 0, 0.26, 0, g, era !== 7 ? metal(c) : null); bm.rotation.set(i === 2 ? Math.PI / 2 : 0.8, i * Math.PI / 2 + 0.4, i === 2 ? 0 : 0.6); } if (era === 7) mesh(cyl(0.3, 0.3, 0.02, 14), '#x', 0, 0.02, 0, g, glow('#3ec6c0')); } },
@@ -1610,7 +1611,7 @@ function vadiPaint(ctx,bs,park,roads,era){
   for(let i=0;i<9;i++)dot(x-17+R()*.78-.39,z-14+R()*.8-.4,.035+R()*.085,.042,i%2?'#fff4af82':'#975a2940',R()*3)
  }
  for(let b of bs){const u=T[b.k].sz,x=b.x+u*.5-17,z=b.z+u*.5-14;
-  shadow(x-.14,z,u*.92,u*.84,'#1b2326e6');
+  if(!NODECO.has(b.k))shadow(x-.14,z,u*.92,u*.84,'#1b232668'); // v47.2: mayın/tel/duvar altına leke yok, binalarda hafif
   if(u>=2){ctx.fillStyle='#60452542';ctx.beginPath();ctx.roundRect(x-u*.53,z-u*.526,u*1.058,u*1.065,.27);ctx.fill()}
  }
 }
@@ -1842,10 +1843,10 @@ class Base {
     const src = []; for (const b of this.bs) if (BATCHK.has(b.k) && !b.up && !b.dead) { const g = this.objs.get(b.id); if (g && g.visible) { if ((g.userData.pop ?? 1) < 1) { this.dirty(); return; } src.push(g); } }
     if (src.length < 6) return;
     this.g.updateMatrixWorld(true); const inv = this.g.matrixWorld.clone().invert(), by = new Map();
-    const take = root => root.traverse(m => { if (!m.isMesh || !m.visible || m.material.transparent || m.userData.flag) return; const k = m.material.uuid; if (!by.has(k)) by.set(k, { mat: m.material, gs: [] });
+    const take = root => root.traverse(m => { if (!m.isMesh || !m.visible || m.material.transparent || m.userData.flag) return; const k = m.material.uuid + (m.userData.nosh ? 'n' : ''); if (!by.has(k)) by.set(k, { mat: m.material, gs: [], nosh: !!m.userData.nosh });
       const gg = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); for (const a of Object.keys(gg.attributes)) if (!['position', 'normal'].includes(a)) gg.deleteAttribute(a); gg.applyMatrix4(inv.clone().multiply(m.matrixWorld)); by.get(k).gs.push(gg); });
     for (const g of src) take(g); take(this.links);
-    const sb = new THREE.Group(); for (const { mat, gs } of by.values()) { const mg = mergeGeometries(gs); gs.forEach(x => x.dispose()); if (!mg) continue; const o = new THREE.Mesh(mg, mat); o.castShadow = mat.isMeshStandardMaterial; o.receiveShadow = true; sb.add(o); }
+    const sb = new THREE.Group(); for (const { mat, gs, nosh } of by.values()) { const mg = mergeGeometries(gs); gs.forEach(x => x.dispose()); if (!mg) continue; const o = new THREE.Mesh(mg, mat); o.castShadow = mat.isMeshStandardMaterial && !nosh; o.receiveShadow = true; sb.add(o); }
     this.sb = sb; this.g.add(sb); this.hid = src; for (const g of src) g.visible = false; this.links.visible = false; }
   dispose() { clearTimeout(this.bt); this.island.remove(this.g); for (const d of this.lbl.values()) d.remove(); this.lbl.clear(); }
 }
