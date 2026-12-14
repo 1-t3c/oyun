@@ -1589,8 +1589,10 @@ function hqReq() { const N = hqLv(), L = []; if (N >= HQMAX) return L;
     L.push({ k, ok, txt: n < need ? `${ad}: ${n}/${need} kurulu, ${need - n} tane daha kur` : low.length ? `${ad}: ${low.length} tanesi Sv ${N}'e yükseltilmeli` : `${ad}: ${need}/${need}, Sv ${N}`, act: n < need ? 'shop' : low.sort((a, b) => a.lv - b.lv)[0] }); }
   return L; }
 const hqReady = () => hqReq().every(r => r.ok);
+function wallsAll() { const all = S.b.filter(w => w.k === 'duvar' && !w.up && w.lv < maxLvOf(w)).sort((a, c) => a.lv - c.lv || upCost(a) - upCost(c)); const L = []; let sum = 0;
+  for (const w of all) { const c = upCost(w); if (sum + c > S.g && L.length) break; sum += c; L.push(w); } return [L, all]; } // en düşükten, paranın yettiği kadar
 function reqGo(r) { $('upc').classList.remove('on'); if (r.act === 'shop') { closeSheet(); shop(); return; }
-  const b = r.act, g = b && home.objs.get(b.id); if (!g) return; camTarget.x = g.position.x; camTarget.z = g.position.z; placeCam(); sel = b; abar(b); }
+  const b = r.act, g = b && home.objs.get(b.id); if (!g) return; camTarget.x = g.position.x; camTarget.z = g.position.z; placeCam(); sel = b; abar(b); if (b.k === 'duvar') { const [L] = wallsAll(); if (L.length) upCard(L[0], L); } } // duvar şartı: doğrudan toplu yükseltme kartı
 function upCard(b, list) { const row = list || (abRow && abRow.includes(b) ? abRow.filter(w => !w.up && w.lv < maxLvOf(w)) : null), t = T[b.k];
   let L, cost, sec, title, go;
   if (row) { cost = row.reduce((a, w) => a + upCost(w), 0); sec = 0; title = `Duvar ×${row.length} → Seviye ${Math.min(...row.map(w => w.lv)) + 1}`; L = upDiffs(row[0]).map(x => x + ' (her biri)'); go = () => rowUpgrade(row); }
@@ -1619,8 +1621,7 @@ function abar(b, soft) {
   const sp = { kisla: ['🎖️', 'Eğit'], kamp: ['⛺', 'Ordu'], garaj: ['🚙', 'Araç'], hq: ['🏛️', 'Çağ'] }[b.k]; if (sp) add(sp[0], sp[1], () => sheet(b), 'yel');
   if (b.k === 'duvar' && !row) add('↔️', 'Satır seç', () => { abRow = wallRow(b); abar(b); });
   if (b.k === 'duvar') { // bütün duvarları en düşükten başlayarak, paranın yettiği kadar (rush şartı için toplu yükseltme)
-    const all = S.b.filter(w => w.k === 'duvar' && !w.up && w.lv < maxLvOf(w)).sort((a, c) => a.lv - c.lv || upCost(a) - upCost(c)); const L = []; let sum = 0;
-    for (const w of all) { const c = upCost(w); if (sum + c > S.g && L.length) break; sum += c; L.push(w); }
+    const [L, all] = wallsAll();
     if (all.length > 1) add('🧱', 'Tüm duvarlar', () => upCard(L[0], L), 'go', !L.length, `×${L.length}`); }
   add('✏️', 'Taşı', () => { closeSheet(); startEdit(); if (EM) { EM.sel = b; emPad(b); emTxt(); } });
   // seçim çerçevesi: binanın (ya da duvar sırasının) altında sarı zemin, yeni 3D parça yok
