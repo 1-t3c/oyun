@@ -984,22 +984,23 @@ function lvDeco(g, b, enemy) {
   flag(e, -e); if (b.lv >= 7) flag(-e, e);
   if (b.lv >= 5) { const r = mesh(new THREE.TorusGeometry(sz * 0.5 - 0.08, 0.035, 4, 4), gold, 0, 0.05, 0, g); r.rotation.set(Math.PI / 2, 0, Math.PI / 4); r.scale.set(1.41, 1.41, 1); }
 }
+const BATCHK = new Set(['duvar', 'tel', 'mayin', 'tuzak']);
 class Base {
   constructor(bs, island, enemy, noLbl) { this.era = baseEra(bs); if (island.userData.fence) { eraSkin(island.userData.fence, this.era); if (island.userData.ground) island.remove(island.userData.ground); island.userData.ground = eraGround(island, [0, 0, GW, GD], this.era); } this.noLbl = noLbl; this.bs = bs; this.island = island; this.enemy = enemy; this.g = new THREE.Group(); island.add(this.g); this.objs = new Map(); this.lbl = new Map(); this.links = new THREE.Group(); this.g.add(this.links); bs.forEach(b => this.spawn(b, false)); this.relink(); }
   spawn(b, pop = true) {
     const g = new THREE.Group(); B[b.k](g, b, this.enemy); if (b.k !== 'hq') { const era = clamp(b.lv, 1, 8); /* görünüm binanın kendi seviyesinden (Utku 02:00) */ if (ERA_ADD[b.k]) ERA_ADD[b.k](g, era); if (ERA_SMALL[b.k]) ERA_SMALL[b.k](g, era); eraSkin(g, era); eraTrim(g, b, era); } lvDeco(g, b, this.enemy); bakeBuilding(g); g.userData.id = b.id; this.g.add(g); this.objs.set(b.id, g);
     if (b.up && !this.enemy && !this.noLbl) scaffold(g, T[b.k].sz, LH[b.k] || 1.5, b.up.yeni);
     const [x, z] = cellCenter(b.x, b.z, T[b.k].sz); g.position.set(x, 0, z);
-    g.userData.pop = pop ? 0 : 1;
+    g.userData.pop = pop ? 0 : 1; if (BATCHK.has(b.k)) this.dirty();
     if (!this.enemy && !this.noLbl && b.k !== 'duvar' && !isMine(b.k) && b.k !== 'tel') { const d = document.createElement('div'); d.className = 'lbl'; $('labels').appendChild(d); this.lbl.set(b.id, d); d.textContent = `${T[b.k].ad} · ${b.lv}`; }
     return g;
   }
   rebuild(b) { const old = this.objs.get(b.id); this.g.remove(old); this.objs.delete(b.id); const d = this.lbl.get(b.id); if (d) { d.remove(); this.lbl.delete(b.id); } const g = this.spawn(b); g.userData.pop = 0.35; if (b.k === 'duvar') this.relink(); }
   reskin() { this.era = baseEra(this.bs); for (const b of this.bs) if (b.k !== 'hq' && !b.dead) { const old = this.objs.get(b.id); if (old) this.g.remove(old); this.objs.delete(b.id); const d = this.lbl.get(b.id); if (d) { d.remove(); this.lbl.delete(b.id); } this.spawn(b, false); } this.relink(); }
-  move(b) { const g = this.objs.get(b.id), [x, z] = cellCenter(b.x, b.z, T[b.k].sz); g.position.set(x, 0, z); }
-  remove(b) { const g = this.objs.get(b.id); if (g) this.g.remove(g); this.objs.delete(b.id); const d = this.lbl.get(b.id); if (d) d.remove(); this.lbl.delete(b.id); }
+  move(b) { const g = this.objs.get(b.id), [x, z] = cellCenter(b.x, b.z, T[b.k].sz); g.position.set(x, 0, z); if (BATCHK.has(b.k)) this.dirty(); }
+  remove(b) { if (BATCHK.has(b.k)) this.dirty(); const g = this.objs.get(b.id); if (g) this.g.remove(g); this.objs.delete(b.id); const d = this.lbl.get(b.id); if (d) d.remove(); this.lbl.delete(b.id); }
   relink() {
-    this.links.clear();
+    this.dirty(); this.links.clear();
     const walls = this.bs.filter(b => b.k === 'duvar' && !b.dead), at = new Map(walls.map(w => [w.x + ',' + w.z, w]));
     for (const w of walls) for (const [dx, dz] of [[1, 0], [0, 1]]) { const n = at.get((w.x + dx) + ',' + (w.z + dz)); if (!n) continue;
       const [x, z] = cellCenter(w.x, w.z, 1), lv = Math.min(w.lv, n.lv), e = clamp(lv, 1, 8), lg = new THREE.Group();
@@ -1007,7 +1008,19 @@ class Base {
       else for (let i = 0; i < 3; i++) mesh(rbox(dx ? 0.5 : 0.56, 0.28, dx ? 0.56 : 0.5, 0.13), i === 1 ? '#cdb27a' : '#c4a86f', x + dx * 0.5, 0.15 + i * 0.27, z + dz * 0.5, lg);
       eraSkin(lg, e); for (const m of [...lg.children]) this.links.add(m); }
   }
-  dispose() { this.island.remove(this.g); for (const d of this.lbl.values()) d.remove(); this.lbl.clear(); }
+  // statik toplu çizim (ev üssü): duvar/tel/mayın/tuzak + duvar bağlantıları malzemeye göre tek mesh; değişince çözülür, 0.7 sn sonra yeniden birleşir
+  dirty() { if (this.enemy || this.noLbl) return; this.unbatch(); clearTimeout(this.bt); this.bt = setTimeout(() => this.batch(), 700); }
+  unbatch() { if (!this.sb) return; for (const m of this.sb.children) m.geometry.dispose(); this.g.remove(this.sb); this.sb = null; for (const g of this.hid) g.visible = true; this.hid = []; this.links.visible = true; }
+  batch() { if (EM || P || this.sb || this.enemy) return;
+    const src = []; for (const b of this.bs) if (BATCHK.has(b.k) && !b.up && !b.dead) { const g = this.objs.get(b.id); if (g && g.visible) { if ((g.userData.pop ?? 1) < 1) { this.dirty(); return; } src.push(g); } }
+    if (src.length < 6) return;
+    this.g.updateMatrixWorld(true); const inv = this.g.matrixWorld.clone().invert(), by = new Map();
+    const take = root => root.traverse(m => { if (!m.isMesh || !m.visible || m.material.transparent || m.userData.flag) return; const k = m.material.uuid; if (!by.has(k)) by.set(k, { mat: m.material, gs: [] });
+      const gg = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); for (const a of Object.keys(gg.attributes)) if (!['position', 'normal'].includes(a)) gg.deleteAttribute(a); gg.applyMatrix4(inv.clone().multiply(m.matrixWorld)); by.get(k).gs.push(gg); });
+    for (const g of src) take(g); take(this.links);
+    const sb = new THREE.Group(); for (const { mat, gs } of by.values()) { const mg = mergeGeometries(gs); gs.forEach(x => x.dispose()); if (!mg) continue; const o = new THREE.Mesh(mg, mat); o.castShadow = mat.isMeshStandardMaterial; o.receiveShadow = true; sb.add(o); }
+    this.sb = sb; this.g.add(sb); this.hid = src; for (const g of src) g.visible = false; this.links.visible = false; }
+  dispose() { clearTimeout(this.bt); this.island.remove(this.g); for (const d of this.lbl.values()) d.remove(); this.lbl.clear(); }
 }
 let home;
 { const n0 = homeIsland.children.length;
@@ -1693,7 +1706,7 @@ const padBad = new THREE.MeshBasicMaterial({ color: '#ff4c4c', transparent: true
 function startPlace(k, b) {
   closeSheet(); $('shop').classList.remove('on'); cancelPlace();
   const sz = T[k].sz; let x, z;
-  if (b) { x = b.x; z = b.z; home.objs.get(b.id).visible = false; const d = home.lbl.get(b.id); if (d) d.style.display = 'none'; }
+  if (b) { home.unbatch(); clearTimeout(home.bt); x = b.x; z = b.z; home.objs.get(b.id).visible = false; const d = home.lbl.get(b.id); if (d) d.style.display = 'none'; }
   else { const last = P_last[k]; const f = last && freeIn(S.b, last[0], last[1], sz) ? last : findFreeIn(S.b, sz); if (!f) { tip((S.area || 0) < AREAS.length - 1 ? 'Boş yer kalmadı. Dükkândan araziyi genişlet ya da düzenleme modunda yer aç.' : 'Boş yer kalmadı. Düzenleme modunda binaları sıkıştır.', 4); return; } [x, z] = f; }
   const ghost = new THREE.Group(); B[k](ghost, b || { lv: 1 }); homeIsland.add(ghost);
   ghost.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.7; o.castShadow = false; } });
@@ -1711,7 +1724,7 @@ function movePlace(x, z) {
   $('pOk').disabled = !ok || (!P.b && S[T[P.k].r] < T[P.k].fiyat);
 }
 function cancelPlace() {
-  if (!P) return;
+  if (!P) return; home.dirty();
   homeIsland.remove(P.ghost); homeIsland.remove(P.pad);
   if (P.b) { const g = home.objs.get(P.b.id); if (g) g.visible = true; const d = home.lbl.get(P.b.id); if (d) d.style.display = ''; }
   P = null; grid.material.opacity = 0; $('place').classList.remove('on'); $('shopBtn').style.display = $('atkBtn').style.display = '';
@@ -1743,11 +1756,11 @@ let EM = null; const ePad = new THREE.Mesh(new THREE.BoxGeometry(1, 0.06, 1), pa
 function emTxt() { if (!EM) return; const sb = EM.sel ? `${T[EM.sel.k].ad} seçili · ` : ''; $('eTxt').textContent = `${sb}Depoda duvar: ${(S.winv || []).length}` + (EM.wall ? ' · Boş yerde sürükle: duvar koy, duvarda sürükle: kaldır' : EM.auto ? ' · Önizleme: beğendiysen Kaydet' : ' · Binayı sürükleyerek taşı'); $('eWall').className = EM.wall ? 'go' : 'x'; }
 function emPad(b) { if (!b) { ePad.visible = false; return; } const sz = T[b.k].sz, [x, z] = cellCenter(b.x, b.z, sz); ePad.scale.set(sz - 0.06, 1, sz - 0.06); ePad.position.set(x, 0.04, z); ePad.visible = true; ePad.material.color.set(freeIn(S.b, b.x, b.z, sz, b) ? '#4cff6a' : '#ff4c4c'); }
 function startEdit() {
-  if (W || EM) return; cancelPlace(); closeSheet(); $('shop').classList.remove('on');
+  if (W || EM) return; cancelPlace(); closeSheet(); $('shop').classList.remove('on'); home.unbatch(); clearTimeout(home.bt);
   S.winv ||= []; EM = { snap: S.b.map(b => ({ ...b })), winv: [...S.winv], sel: null, drag: null, wall: false, auto: false };
   document.body.classList.add('editing'); $('edit').classList.add('on'); grid.material.opacity = 0.25; emTxt(); sfx('click');
 }
-function endEdit() { EM = null; emPad(null); document.body.classList.remove('editing'); $('edit').classList.remove('on'); grid.material.opacity = 0; }
+function endEdit() { EM = null; home.dirty(); emPad(null); document.body.classList.remove('editing'); $('edit').classList.remove('on'); grid.material.opacity = 0; }
 function emWallAdd(x, z) { if (!S.winv.length || !freeIn(S.b, x, z, 1)) return false; const nb = { id: S.nid++, k: 'duvar', x, z, lv: S.winv.pop() }; S.b.push(nb); home.spawn(nb, false); return true; }
 function emWallDel(b) { S.winv.push(b.lv); S.b.splice(S.b.indexOf(b), 1); home.remove(b); }
 function emCancel() {
