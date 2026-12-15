@@ -1203,7 +1203,7 @@ function groundTex(era) {
       for (const k of [0, -N]) x.fillRect(i * s + o + 2 + k, j * s + 2, s - 4, s - 4); } }
   else if (era === 6) { x.fillStyle = '#a3a6a2'; x.fillRect(0, 0, N, N); for (let i = 0; i < 300; i++) { x.fillStyle = `rgba(80,80,80,${R() * 0.12})`; x.fillRect(R() * N, R() * N, 2, 2); } x.strokeStyle = '#7d807c'; x.lineWidth = 3; x.strokeRect(1.5, 1.5, N - 3, N - 3); }
   else if (era === 7) { x.fillStyle = '#d6dbdf'; x.fillRect(0, 0, N, N); x.strokeStyle = '#b9c0c6'; x.lineWidth = 2; x.strokeRect(1, 1, N - 2, N - 2); x.fillStyle = '#3ec6c0'; x.fillRect(0, N / 2 - 2, N, 4); }
-  else { x.fillStyle = '#2a2a2f'; x.fillRect(0, 0, N, N); x.strokeStyle = '#3a3a40'; x.lineWidth = 3; x.strokeRect(1.5, 1.5, N - 3, N - 3); x.fillStyle = '#e2b23a'; x.fillRect(N / 2 - 3, N / 2 - 3, 6, 6); }
+  else { x.fillStyle = '#a7adb3'; x.fillRect(0, 0, N, N); for (let i = 0; i < 260; i++) { x.fillStyle = `rgba(70,75,80,${R() * 0.1})`; x.fillRect(R() * N, R() * N, 2, 2); } x.strokeStyle = '#868c92'; x.lineWidth = 3; x.strokeRect(1.5, 1.5, N - 3, N - 3); x.fillStyle = '#e2b23a'; x.fillRect(N / 2 - 3, N / 2 - 3, 6, 6); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return (gTex[era] = t);
 }
 function eraGround(parent, A, era) {
