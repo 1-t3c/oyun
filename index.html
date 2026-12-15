@@ -291,6 +291,11 @@ body.vPhoto #evBtn,body.vPhoto #side,body.vPhoto #muteBtn,body.vPhoto #quest,bod
 @media(max-height:490px){#vPhoto{bottom:4px;padding:6px 9px 10px;gap:4px}#vPhoto button{min-height:31px}}
 
 
+#coastTabs{display:flex;gap:4px;margin:10px 0 15px}#coastTabs button,#coastBody button{font:900 13px Nunito,system-ui;padding:6px;min-height:36px;border-radius:11px;white-space:nowrap}
+#coastTabs button{flex:1;padding:4px 1px}#coastBody section{display:flex;gap:5px;text-align:left;align-items:center;background:#fffdf6;padding:9px;border:1px solid #ddcfb2;border-radius:13px;margin:7px 0}
+#coastBody section>div{flex:1;color:#123f60;font:900 14px Nunito,system-ui}#coastBody small{display:block;color:#496276;font:800 12px/1.35 Nunito,system-ui;margin-top:3px}
+#coastBody{margin-bottom:14px}.coastHead{background:#134666;border-radius:13px;padding:10px 5px;font:900 13px Nunito,system-ui;color:#ffe4a2}
+.vdMenu button.x:first-child{grid-column:1/-1;background:#194863;color:#fff3cd;box-shadow:0 3px #0f344d;border-color:#437b98}.vdMenu button:first-child b{color:#ffbf3a}
 </style>
 </head>
 <body>
@@ -586,6 +591,87 @@ function accountAbsence(start, now) {
   S.qt=S.q.length?tt:0;
   return report;
 }
+// Kıyı hattı • kayıt yalnız sayısal durum içerir.
+const coastRoutes=[
+ ['Kehribar',36,27,240,1,68,20,'#ffb83c','Çam reçinesi'],
+ ['Mercan',-29,37,420,2,44,144,'#ff6554','Mercan taşı'],
+ ['Kuzey',9,-41,600,3,165,137,'#67e5fe','Buz kristali'],
+ ['Kül Dağı',-40,-9,900,4,238,191,'#ed5338','Obsidyen']
+];
+// v50 denge (oyun oturumu): GPT taslağında 20 sn'de sandık, 24-90 sn'de 3 kat kâr vardı; test dışı ekonomiyi bozuyordu.
+// Şimdi: üretim 2 dk, sefer 4-15 dk, kâr %35-65, maliyet ve ödül KM seviyesiyle ölçeklenir, prestij +%5/kademe.
+const coastK=()=>hqLv(),coastNames=['Efe · Makinist','Ada · Ustabaşı','Can · Kaptan'];
+function coastInit(){
+ const v=S.kiyi&&typeof S.kiyi==='object'&&!Array.isArray(S.kiyi)?S.kiyi:{};
+ S.kiyi=v;
+ for(const [k,max] of Object.entries({rank:10,done:1e7,stock:100,skin:3,pet:2,chief:2,mask:15,events:1e10,medals:1e7}))
+  v[k]=Number.isInteger(v[k])?clamp(v[k],0,max):0;
+ v.lv=[0,1,2].map(i=>Number.isInteger(v.lv?.[i])?clamp(v.lv[i],1,5):1);
+ for(const k of ['job','trip']){
+  const a=v[k];if(!a||!Number.isFinite(a.at)||!Number.isFinite(a.end)||a.end<=a.at||a.end-a.at>1.2e6||!Number.isInteger(a.n)||a.n<1||a.n>4||k==='trip'&&(!Number.isInteger(a.i)||!coastRoutes[a.i]))v[k]=null
+ }
+ return v
+}
+let coast=coastInit();
+function coastEvent(now){
+ const id=Math.floor(now/300000),kind=id%3;
+ return {id,kind,title:['Gelgit · 1 sandık gönder','Fırtına · 1 yük hazırla','Volkan · 1 keşif yap'][kind],left:300-Math.floor(now/1000)%300}
+}
+function coastBonus(kind,now){
+ const e=coastEvent(now);
+ if(coast.events===e.id||kind!==e.kind)return;
+ coast.events=e.id;coast.medals+=2;const n=40*coastK();vdReward('g',n);vdReward('f',n);
+ tip('Doğa görevi tamamlandı · +2 rozet, +'+n+' altın ve petrol')
+}
+function coastSources(){
+ return ['maden','pompa'].map(k=>S.b.find(b=>b.k===k&&!b.up))
+}
+function coastCosts(){
+ const l=coast.lv[coast.chief],K=coastK();
+ return [K*(coast.chief===1?45-4*l:45),K*(coast.chief===1?20-2*l:20),6*(coast.chief===0?20-2*l:20)]
+}
+function coastProduce(now){
+ const [g,f,t]=coastCosts(),[mine,pump]=coastSources();
+ if(coast.job||coast.stock>=100||!mine||!pump||S.g+Math.floor(mine.st||0)<g||S.f+Math.floor(pump.st||0)<f)return false;
+ for(const [b,r,cost] of [[mine,'g',g],[pump,'f',f]]){
+  const used=Math.min(cost,Math.floor(b.st||0));b.st=(b.st||0)-used;S[r]-=cost-used
+ }
+ coast.job={at:now,end:now+t*1000,n:1};save();hud();return true
+}
+function coastSend(i,now){
+ const r=coastRoutes[i];
+ if(coast.trip||!r||coast.stock<r[4]||(i>0&&!(coast.mask&(1<<(i-1)))))return false;
+ coast.stock-=r[4];coast.trip={i,at:now,end:now+r[3]*1000,n:r[4],extra:coast.chief===2?coast.lv[2]:0};
+ save();return true
+}
+function coastSettle(now){
+ let dirty=false;
+ if(coast.job&&now>=coast.job.end){
+  const a=coast.job;coast.job=null;coast.stock++;coastBonus(1,a.end);dirty=true;
+  if(!vadiPhoto&&!W)tip('Atölye · Sandık limana hazır')
+ }
+ if(coast.trip&&now>=coast.trip.end){
+  const a=coast.trip,r=coastRoutes[a.i],first=!(coast.mask&(1<<a.i));
+  coast.trip=null;coast.mask|=1<<a.i;coast.done++;coast.medals+=first?3:1;
+  const factor=(1+.05*coast.rank+.05*clamp(Number(a.extra)||0,0,5))*coastK();
+  coast.last=[a.i,Math.round(r[5]*factor),Math.round(r[6]*factor)];
+  vdReward('g',coast.last[1]);vdReward('f',coast.last[2]);coastBonus(0,a.end);
+  if(first)coastBonus(2,a.end);
+  if(!W)tip(r[0]+' · +'+coast.last[1]+' altın, +'+coast.last[2]+' petrol');
+  dirty=true
+ }
+ if(dirty){save();if(!W)hud()}
+}
+function coastPromote(i){
+ if(!Number.isInteger(i)||i<0||i>2)return;
+ const cost=coast.lv[i]+1;if(coast.medals<cost||cost>5)return;
+ coast.medals-=cost;coast.lv[i]++;save()
+}
+function coastRank(){
+ if(coast.mask!==15||coast.done<5||coast.rank>=10||coast.job||coast.trip)return false;
+ coast.rank++;coast.mask=0;coast.done=0;save();return true
+}
+
 const AWAY=accountAbsence(S.t,Date.now());
 
 // =====================================================================
@@ -1294,8 +1380,9 @@ const vadiTypes=['hq','kisla','maden','pompa','kasa','tank','lab','isci','garaj'
 function vadiPlan(k,L=1,enemy=false){
  const main=vadiShape(),{box:b,drum:d,gem:r,star}=main;
  const ink='#223048',dark='#364561',slate='#596e82',silver='#bdccda',white='#fff4d9',blue=enemy?'#dd4130':'#187bea',gold='#ffb312',shine='#ffeb78',hot='#ff5936',wood='#a4532b',wood2='#e3994a',glass='#1b526f',ice='#5ee8ee',green='#599832';
- const accent=enemy?'#fa6541':['',blue,'#1685d2','#3b8556','#ca5432','#416aa1','#447492','#12c7d2','#edb124'][L];
- const shell=[null,'#f9dfaa','#c57337','#ddbf83','#b1492c','#9fadb6','#5b7286','#d4eff4','#2c3851'][L],metal=L>=5?dark:wood,trim=L===8?gold:L===7?ice:L>=5?silver:wood2;
+ const style=enemy?0:coast.skin;
+ const accent=style?['','#ffa51f','#fb4962','#49d7ff'][style]:enemy?'#fa6541':['',blue,'#1685d2','#3b8556','#ca5432','#416aa1','#447492','#12c7d2','#edb124'][L];
+ const shell=style?['','#4a3852','#ffe4b2','#ecfbff'][style]:[null,'#f9dfaa','#c57337','#ddbf83','#b1492c','#9fadb6','#5b7286','#d4eff4','#2c3851'][L],metal=L>=5?dark:wood,trim=style?['','#ffd65a','#189d8f','#5389ff'][style]:L===8?gold:L===7?ice:L>=5?silver:wood2;
  const side=k==='hq'?3.8:k==='isci'?1.88:2.87;
  const out={main};
  function deck(w=side,depth=side){
@@ -1687,7 +1774,7 @@ function vadiPart(g,geo,x=0,y=0,z=0){
  const o=new THREE.Mesh(geo,vadiSurface);o.castShadow=true;o.receiveShadow=true;o.position.set(x,y,z);g.add(o);return o
 }
 function vadiBuilding(g,b,en){
- const lv=clamp(b.lv||1,1,8),p=vadiParts(b.k+'|'+lv+'|'+!!en,()=>vadiPlan(b.k,lv,en));
+ const lv=clamp(b.lv||1,1,8),p=vadiParts(b.k+'|'+lv+'|'+!!en+'|'+(en?0:coast.skin),()=>vadiPlan(b.k,lv,en));
  vadiPart(g,p.main);
  if(p.cart)g.userData.oreCart=vadiPart(g,p.cart,-.175,.365,1.063);
  if(p.beam){g.userData.pumpArm=vadiPart(g,p.beam,-.16,1.91,0);g.userData.piston=vadiPart(g,p.piston,.986,1.91,0)}
@@ -2119,7 +2206,7 @@ function openSettings() {
     $('svC').onclick = async () => { try { await navigator.clipboard.writeText($('svT').value); tip('Kod kopyalandı. Yeni cihazda İçe aktar ile yapıştır.'); } catch (e) { $('svT').select(); document.execCommand('copy'); tip('Kod kopyalandı.'); } }; };
   if ($('stImp')) $('stImp').onclick = () => { $('stSv').innerHTML = '<textarea class="sv" id="svT" placeholder="Kodu buraya yapıştır"></textarea><button class="go" id="svL" style="width:100%">Kaydı yükle</button>';
     $('svL').onclick = () => { if (importCode($('svT').value)) location.reload(); else tip('Kod geçersiz.'); }; };
-  if ($('stReset')) $('stReset').onclick = () => { const b = $('stReset'); if (b.dataset.sure) { localStorage.removeItem(SKEY);localStorage.removeItem(SKEY+'-album'); S = fresh(); gridMigrate(); S.t = Date.now(); if (cloudDoc) cloudDoc.set({ s: JSON.stringify(S), t: S.t }).finally(() => location.reload()); else location.reload(); } else { b.dataset.sure = 1; b.textContent = 'Emin misin? Tekrar bas'; } };
+  if ($('stReset')) $('stReset').onclick = () => { const b = $('stReset'); if (b.dataset.sure) { localStorage.removeItem(SKEY);localStorage.removeItem(SKEY+'-album'); S = fresh(); gridMigrate(); coast = coastInit(); S.t = Date.now(); if (cloudDoc) cloudDoc.set({ s: JSON.stringify(S), t: S.t }).finally(() => location.reload()); else location.reload(); } else { b.dataset.sure = 1; b.textContent = 'Emin misin? Tekrar bas'; } };
 }
 $('muteBtn').onclick = () => { sfx('click'); openSettings(); };
 const lastS = {};
@@ -3561,7 +3648,7 @@ cv.addEventListener('pointermove', e => {
   if (pts.size === 2) { const [a, b] = [...pts.values()]; zoom = clamp(zoom0 * Math.hypot(a[0] - b[0], a[1] - b[1]) / Math.max(1,pinch0), 0.7, vd.mode==='tour'?5:2.6); resize(); moved = 99; return; }
   moved += Math.abs(dx) + Math.abs(dy);
   if(vd.mode==='tour'){if(moved>3){vdStop();vd.theta-=dx*.007;vd.pitch=clamp(vd.pitch+dy*.005,.31,1.38);vdFrame(0)}return}
-  if(vd.mode==='dock'||vd.mode==='beacon')return;
+  if(vd.mode==='coast'||vd.mode==='dock'||vd.mode==='beacon')return;
   if (holding) { if (moved > 12 && !holding.dropping) holding = null; else { holding.e = { clientX: e.clientX, clientY: e.clientY }; if (holding.dropping) return; } }
   if (EM && EM.drag) { const d = EM.drag, c = emCellAt(e); if (c) { const sz = T[d.b.k].sz, x = clamp(c[0] - d.off[0], 0, GW - sz), z = clamp(c[1] - d.off[1], 0, GD - sz); if (x !== d.b.x || z !== d.b.z) { d.b.x = x; d.b.z = z; home.move(d.b); emPad(d.b); } } return; }
   if (EM && EM.paint) { emPaint(e); return; }
@@ -4006,6 +4093,7 @@ function vdDockUI(now){
  }
  if(!a&&left)bar.append(btn('Yeni sipariş · '+fmtT(left),'x',()=>{},true));
  if(a&&sec<=0)bar.append(btn('Üsse dön','blue',vadiPhotoEnd));
+ bar.append(btn('İhracat','blue',()=>{vadiPhotoEnd();coastPanel(1)}));
  if(p.count>=5)bar.append(btn('Altın fener','yel',()=>vdStart('beacon')));
  $('vdLabel').textContent=a?(sec<=0?'Depoda yer aç · '+a.pay+' '+label(a.r)+' bekliyor':(sec>11?'Yükleniyor':sec>5?'Denizde':'Dönüyor')+' · '+sec+' sn · +'+a.pay+' '+label(a.r)):(left?'':'18 sn · ')+(p.count<5?p.count+'/5 teslimat · Ödül  ✦ Altın fener':p.count+' teslimat · Altın fener açık')
 }
@@ -4034,7 +4122,7 @@ function vdAtmosphere(){
  return {rain:make(true),snow:make(false),bolt,light,fog:new THREE.Fog(0xc5dce2,35,95)}
 }
 function vdSky(t,now){
- const w=vd.air,[season,sky]=vdClimate(now);
+ const w=vd.air,[season,normal]=vdClimate(now),sky=vd.pref.sky===-1&&coastEvent(now).kind===1&&now%300000<50000?3:normal;
  if(season!==vd.season||sky!==vd.sky){
   const prev=vd.season;vd.season=season;vd.sky=sky;
   if(prev!==season){vdSeason=season;vadiUpdate(true)}
@@ -4150,6 +4238,7 @@ function vdStart(mode='tour'){
  const target=(x,y,z,n)=>{camTarget.set(x,y,z);zoom=n;camZoomOnly();placeCam()};
  if(mode==='garden'){
   target(0,0,0,vadiZoom());vdGarden()
+ }else if(mode==='coast'){coastFocus(target,tools)
  }else if(mode==='dock'){
   target(-5,.153,22.02,innerWidth>innerHeight?2.61:2.24);vdDockUI(Date.now())
  }else if(mode==='beacon'){
@@ -4195,7 +4284,7 @@ function vdFrame(dt){
 function vdStop(){vd.play=false;vd.blend=null;vdShotLabel()}
 function vdMenu(){
  const group=document.createElement('div');group.className='vdMenu';
- for(let [symbol,name,fn] of [['⚓','Ticaret limanı',()=>vdStart('dock')],['♣','Adayı süsle',()=>vdStart('garden')],['☀','Ada havası',vdWeather],['▣','Üs tarihçesi',vdHistory],['▶','Üssü gez',()=>vdStart('tour')]]){
+ for(let [symbol,name,fn] of [['◆','Kıyı işletmesi · Tren ve adalar',()=>coastPanel()], ['⚓','Ticaret limanı',()=>vdStart('dock')],['♣','Adayı süsle',()=>vdStart('garden')],['☀','Ada havası',vdWeather],['▣','Üs tarihçesi',vdHistory],['▶','Üssü gez',()=>vdStart('tour')]]){
   const el=btn('<b>'+symbol+'</b>'+name,'x',fn);group.append(el)
  }
  $('iBody').prepend(group);$('iBody').parentNode.scrollTop=0
@@ -4221,7 +4310,7 @@ function vdKeep(list,item){
 }
 function vdCapture(manual=false){
  if(W||P||EM||vadiPhoto)return false;
- const sig=[S.area||0,vd.trade.count>=5,JSON.stringify(S.bahce),...S.b.map(b=>[b.k,b.x,b.z,b.lv,!!b.up].join(','))].join('|');
+ const sig=[coast.skin,coast.rank,S.area||0,vd.trade.count>=5,JSON.stringify(S.bahce),...S.b.map(b=>[b.k,b.x,b.z,b.lv,!!b.up].join(','))].join('|');
  let hash=0;for(let i=0;i<sig.length;i++)hash=(Math.imul(hash,31)+sig.charCodeAt(i))|0;
  const last=vd.album.at(-1);
  if(!manual&&last?.hash===hash&&last?.day===vdToday())return false;
@@ -4303,10 +4392,214 @@ function vdBoot(){
  return {trade,pref,decor,port:vdPort(),air:vdAtmosphere(),album:vdReadAlbum(),captureIn:0,mode:'',season:-1,rev:-1,lit:false,clock:0,play:false}
 }
 const vd=vdBoot();
+function coastGeo(parent,name,make,x=0,y=0,z=0){
+ return vadiPart(parent,vdModel('kiyi'+name,make),x,y,z)
+}
+function coastTrain({box:b,drum:d}){
+ const c='#173149',red='#ef4837',h='#ffbf34',w='#fff2d6';
+ b(0,.36,0,1.92,.21,.94,red);
+ b(-.53,.86,0,.733,.98,.801,'#07877b');
+ b(-.53,1.36,0,.958,.14,1.04,h);
+ for(let e of [-1,1]){
+  b(-.53,1.003,e*.41,.47,.4,.05,'#1b526f');
+  b(.09,.468,e*.468,1.7,.08,.078,w)
+ }
+ d(.32,.754,0,.345,1.08,c,.345,14,0,0,1.571);
+ for(let x of [0,.57,.859])d(x,.754,0,.36,.066,h,.36,14,0,0,1.571);
+ d(.94,.75,0,.192,.14,red,.193,10,0,0,1.571);
+ d(1.021,.75,0,.148,.044,w,.148,10,0,0,1.571);
+ d(.534,1.173,0,.117,.383,c,.159);d(.534,1.391,0,.208,.126,red);
+ for(let i=1;i<=2;i++){
+  const x=-1.81*i-.235;
+  b(x,.388,0,1.53,.189,1,c);b(x,.62,0,1.48,.339,.93,i===1?h:'#239bcf');
+  for(let e of [-1,1])for(let j=-2;j<3;j++)b(x+j*.29,.62,e*.466,.071,.323,.074,w)
+ }
+ b(-1.91,.337,0,3.22,.093,.123,c)
+}
+function coastTrack({box:b,drum:d,star}){
+ const navy='#20364a',tin='#507595',cream='#fff1c5',red='#df503a',gold='#ffbe31';
+ b(6,-.139,0,18.37,.29,2.32,'#786953');
+ for(let x=-2.75;x<15;x+=.414)b(x,.05,0,.192,.114,1.42,'#8a4926');
+ for(let e of [-1,1])b(6,.129,e*.417,18.12,.09,.103,navy);
+ for(let x of [-1.74,13.6]){
+  b(x,.674,-.302,2.46,1.349,1.68,cream);
+  for(let e of [-1,1])b(x,1.542,-.304+e*.5,2.79,.175,1.24,x>0?'#168694':red,.04,.41*e);
+  b(x,.62,.56,1.252,1.193,.085,navy);
+  for(let i=0;i<5;i++)b(x,.378+i*.153,.629,1.113,.12,.1,tin);
+  b(x,1.316,.691,1.547,.126,.468,gold);
+  for(let e of [-1,1])b(x+.988*e,.881,.584,.361,.49,.064,'#1b526f');
+  star(x,1.59,.84,.196,gold)
+ }
+ for(let j=0;j<2;j++){
+  const h=2.44+j*.66;d(13.1+j*.872,h/2,-.712,.256,h,red,.188);
+  d(13.1+j*.872,h-.361,-.712,.222,.23,cream);d(13.1+j*.872,h,-.712,.257,.142,navy)
+ }
+ for(let x of [.1,11.4]){d(x,.65,-.883,.07,1.28,navy);b(x,1.37,-.883,.289,.469,.22,navy);d(x,1.41,-.746,.093,.071,'#59ff94',.095,8,1.571)}
+}
+function coastMake(){
+ const root=new THREE.Group();homeIsland.add(root);root.position.set(0,0,16.99);
+ coastGeo(root,'station',coastTrack);
+ const tide=coastGeo(root,'tide',({box:b})=>{for(let j=0;j<18;j++)b(j*.93,0,Math.sin(j)*.087,.76,.051,.153,'#e0fbff')},-2,-.924,2.45);
+ const train=coastGeo(root,'train',coastTrain),wheels=[],goods=[],steam=[];
+ for(const x of [-4.23,-3.39,-2.45,-1.63,-.65,.022,.651]){
+  wheels.push(coastGeo(train,'roue',({drum:d,box:b})=>{
+   for(let e of [-1,1]){
+    d(0,0,.465*e,.222,.122,'#162131',.222,12,1.571);
+    d(0,0,.544*e,.149,.054,'#e84a27',.149,10,1.571);
+    b(.07,0,.581*e,.129,.038,.041,'#ffe6a3')
+   }
+  },x,.213,0))
+ }
+ for(let i=0;i<2;i++)goods.push(coastGeo(train,'load'+i,({gem,drum:d})=>{
+  for(let j=-1;j<2;j++)if(i){d(.4*j,0,0,.199,.416,'#164c72');d(.4*j,.1,0,.207,.086,'#ffcc41')}
+  else gem(.37*j,0,0,.267,'#ffbd26',j)
+ },-2.046-1.81*i,.861,0));
+ for(let i=0;i<4;i++)steam.push(coastGeo(train,'steam',({gem})=>gem(0,0,0,.196,'#fff6dc',1)));
+ const product=coastGeo(root,'pack',vdBox,12.44,.491,.82);product.scale.setScalar(1.39);
+ const islands=coastRoutes.map(([name,x,z,dur,n,g,f,c],i)=>{
+  const land=new THREE.Group();land.position.set(x,0,z);homeIsland.add(land);
+  coastGeo(land,'land'+i,({drum:d,box:b,gem,star})=>{
+   for(let j=0;j<8;j++){
+    const a=j*.785;gem(Math.cos(a)*1.77,.04,Math.sin(a)*1.77,.416,j%2?c:'#68768d',j,1.37)
+   }
+   if(i===3){d(0,1.043,0,1.708,2.41,'#643c38',.621,9);d(0,2.25,0,.623,.083,'#ff6717');d(0,2.299,0,.37,.055,'#ffd15d')}
+   if(i===2)for(let j=-1;j<2;j++)d(j*.79,1-.378*Math.abs(j),-.77,.84,2.833-Math.abs(j),'#c6f7ff',.032,5);
+   if(i<2)for(let j=-1;j<=1;j++){b(j*.96,.563,.71,.867,1.087,.845,'#fff1c3');d(j*.96,1.232,.71,.756,.638,c,.11,4,0,.785);b(j*.96,.382,1.146,.358,.741,.054,'#24536b')}
+   d(1.538,1.085,.81,.045,2.21,'#ffe8a6');b(1.95,1.995,.81,.799,.49,.082,c);star(1.941,2.008,.867,.169,'#fff3b3')
+  });
+  return land
+ });
+ const yacht=coastGeo(homeIsland,'ship',vdShip);yacht.scale.setScalar(.536);
+ const fire=coastGeo(islands[3],'volcano',({gem})=>{for(let j=0;j<20;j++)gem(Math.sin(j)*.67,j*.143,Math.cos(j)*.62,.113,j%2?'#ff5d26':'#ffdd29',j)},0,2.42,0);
+ const pets=[0,1].map(i=>{
+  const c=i?'#fe9f3b':'#d2925d',u=i?'#b14f27':'#522d29';
+  const pet=coastGeo(homeIsland,'pet'+i,({box:b,drum:d})=>{
+   b(0,.262,0,.314,.319,.511,c,.085);b(0,.464,.233,.418,.373,.354,c,.083);
+   for(let e of [-1,1]){
+    if(i)d(e*.145,.683,.233,.105,.18,c,.008,4);else b(e*.199,.501,.17,.114,.289,.19,u);
+    b(e*.086,.487,.419,.054,.066,.045,'#202038');
+    for(let a of [-1,1])b(e*.096,.101,a*.158,.112,.2,.112,'#fff3cc')
+   }
+   b(0,.386,.443,.198,.098,.087,'#fff7df');b(0,.414,.495,.077,.053,.04,u);
+   b(0,.349,.062,.347,.071,.109,'#f43835')
+  });
+  const tail=coastGeo(pet,'tail'+i,({box:b})=>b(0,.116,-.09,.089,.326,.093,u,.03,-.576),0,.291,-.199);
+  return {pet,tail}
+ });
+ return {tide,train,goods,wheels,steam,product,islands,fire,yacht,pets}
+}
+function coastAnimate(now,t,dt){
+ const {train,goods,wheels,steam,product,islands,fire,yacht,pets}=coastArt;
+ const e=coastEvent(now);
+ coastArt.tide.visible=e.kind===0;coastArt.tide.position.z=2.49+(reduce?0:.31*Math.sin(t*1.63));
+ if(vd.mode==='coast'){
+  const el=$('vdLabel'),i=coast.view;
+  const text=i===-1?(coast.job?'Üretim · '+fmtT(Math.ceil((coast.job.end-now)/1000)):'Atölye · '+coast.stock+' sandık'):coastRoutes[i][0]+' · '+coastRoutes[i][8]+(coast.trip?.i===i?' · '+fmtT(Math.ceil((coast.trip.end-now)/1000)):'');
+  if(el&&el.textContent!==text)el.textContent=text
+ }
+ const a=coast.job,u=a?clamp((now-a.at)/(a.end-a.at),0,1):0;
+ const x=4.41+6.772*(vdEase(u/.46)-vdEase((u-.55)/.4));
+ train.position.set(x,.188,0);for(const w of wheels)w.rotation.z=-x/.22;
+ for(let i=0;i<2;i++)goods[i].visible=!!a&&u<.48+i*.047;
+ steam.forEach((m,i)=>{const k=(t*.83+i*.25)%1;m.visible=!!a&&!reduce;m.position.set(.56-k*.41,1.567+k*.98,0);m.scale.setScalar(.47+Math.sin(k*3.14)*.65)});
+ product.visible=coast.stock>0;product.rotation.y=.23;
+ const trip=coast.trip;yacht.visible=!!trip;
+ if(trip){
+  const r=coastRoutes[trip.i],q=(now-trip.at)/(trip.end-trip.at),f=vdEase(Math.min(q,1-q)*2);
+  const side=r[1]>0?1:-1,front=r[2]>0?1:-1;
+  const pts=[[-5,26],[side*25,26],[side*25,front*24],[side*25,r[2]+3],[r[1],r[2]+3]];
+  const p=Math.min(3.9999,4*f),j=Math.floor(p),b=pts[j],d=pts[j+1],dx=d[0]-b[0],dz=d[1]-b[1];
+  yacht.position.set(b[0]+dx*(p-j),-.492+.059*Math.sin(t*2),b[1]+dz*(p-j));yacht.rotation.y=Math.atan2(-dz,dx)+(q>.5?Math.PI:0)
+ }
+ fire.visible=coastEvent(now).kind===2&&!reduce;fire.rotation.y=t;fire.scale.y=.77+.28*Math.sin(t*3);
+ pets.forEach(({pet,tail},i)=>{
+  const p=walkers[0]?.g.position;pet.visible=!!p&&coast.pet===i;if(!pet.visible)return;
+  const dx=p.x-pet.position.x,dz=p.z-pet.position.z,len=Math.hypot(dx,dz);
+  if(len>1){const k=Math.min(1,dt*4);pet.position.x+=dx*k;pet.position.z+=dz*k;pet.rotation.y=Math.atan2(dx,dz)}
+  pet.position.y=reduce?0:.041*Math.abs(Math.sin(t*(len>1?11:3)));tail.rotation.z=reduce?0:.611*Math.sin(t*7)
+ })
+}
+
+let coastTab=0,coastSig='',coastAsk=false;
+function coastStyle(n){
+ if(n>0&&!(coast.mask&(1<<(n-1)))&&!coast.rank)return;
+ coast.skin=n;
+ for(const b of S.b)if(vadiTypes.includes(b.k))home.rebuild(b);
+ save();coastPanel(3)
+}
+function coastView(i){
+ coast.view=i;vdStart('coast')
+}
+function coastFocus(target,tools){
+ const i=coast.view;
+ if(i===-1)target(6,.54,16.77,innerWidth>innerHeight?1.9:1.57);
+ else {const r=coastRoutes[i];target(r[1],.87,r[2],3.064)}
+ $('vdLabel').textContent=i===-1?'Kıyı demiryolu':coastRoutes[i][0]+' · '+coastRoutes[i][8];
+ tools.append(btn(i<0?'Atölye':'Rotalar','blue',()=>{vadiPhotoEnd();coastPanel(i<0?0:1)}))
+}
+function coastPanel(tab=0){
+ coastTab=tab;coastAsk=false;coastSig='';
+ info('Kıyı işletmesi','<div id="coastTabs"></div><div id="coastBody"></div>');
+ ['Hat','Adalar','Ekip','Stil','Prestij'].forEach((s,i)=>$('coastTabs').append(btn(s,i===tab?'blue':'x',()=>coastPanel(i))));
+ coastUI(Date.now(),true)
+}
+function coastUI(now,force=false){
+ const body=$('coastBody');if(!body||!$('info').classList.contains('on'))return;
+ const c=coast,e=coastEvent(now),a=c.job,b=c.trip;
+ const remain=o=>o?Math.max(0,Math.ceil((o.end-now)/1000)):0;
+ const [g,f,d]=coastCosts(),[m,p]=coastSources(),can=m&&p&&S.g+Math.floor(m.st||0)>=g&&S.f+Math.floor(p.st||0)>=f;
+ const sig=[remain(a),remain(b),e.id,c.medals,c.stock,c.done,c.skin,c.pet,c.chief,...c.lv,can,coastAsk].join('/');
+ if($('coastTime'))$('coastTime').textContent=fmtT(e.left);
+ if(!force&&sig===coastSig)return;
+ coastSig=sig;body.replaceChildren();
+ function row(title,sub,actions=[]){
+  const el=document.createElement('section'),left=document.createElement('div');
+  left.innerHTML='<strong>'+title+'</strong><small>'+sub+'</small>';el.append(left);
+  for(const [label,fn,disabled,color] of actions)el.append(btn(label,color||'go',()=>{fn();coastUI(Date.now(),true)},!!disabled));
+  body.append(el)
+ }
+ const head=document.createElement('div');head.className='coastHead';
+ head.textContent='Sandık '+c.stock+'/100   ·   Rozet '+c.medals+'   ·   Prestij '+c.rank;body.append(head);
+ if(coastTab===0){
+  row('Maden → Tren → Atölye',a?(remain(a)>d*.54?'Hammadde yolda':'Paketleniyor')+' · '+fmtT(remain(a)):g+' altın + '+f+' petrol → 1 sandık · '+fmtT(d),[['İzle',()=>coastView(-1),false,'blue']]);
+  row('Üretim',a?'Tren dönüşte yeni yüke hazır olur.':!can?'Maden, pompa ve kaynakları kontrol et.':'Önce binalardan, kalanı depodan alır.',[[a?'Çalışıyor':'Yükle',()=>{if(coastProduce(Date.now()))coastView(-1)},!!a||!can||c.stock>=100]]);
+  row('İhracat',b?coastRoutes[b.i][0]+' · '+fmtT(remain(b)):'Sandıkları adalara gönder.',[['Rotalar',()=>coastPanel(1)]]);
+  row(e.title,(c.events===e.id?'Tamamlandı':40*coastK()+' altın + '+40*coastK()+' petrol + 2 rozet')+' · <span id="coastTime">'+fmtT(e.left)+'</span>',e.kind===2?[['Volkan',()=>coastView(3),false,'blue']]:[]);
+  if(c.last&&Array.isArray(c.last))row('Son satış','+'+(Number(c.last[1])||0)+' altın · +'+(Number(c.last[2])||0)+' petrol')
+ }else if(coastTab===1){
+  if(b)row('Gemi denizde',coastRoutes[b.i][0]+' · '+fmtT(remain(b)));
+  coastRoutes.forEach(([name,x,z,sec,n,gold,oil],i)=>{
+   const locked=i>0&&!(c.mask&(1<<(i-1))),seen=c.mask&(1<<i),k=(1+c.rank*.05+(c.chief===2?.05*c.lv[2]:0))*coastK();
+   row((seen?'✓ ':'')+name,locked?'Önce '+coastRoutes[i-1][0]:n+' sandık · '+fmtT(sec)+'<br>'+Math.round(gold*k)+' altın + '+Math.round(oil*k)+' petrol',
+   [['Bak',()=>coastView(i),locked,'blue'],[seen?'Gönder':'Keşfet',()=>{if(coastSend(i,Date.now()))coastView(i)},locked||!!b||c.stock<n]])
+  });
+  row('İlk keşif 3 rozet','Sonraki seferler 1 rozet. Her yeni ada bir sonraki rotayı açar.')
+ }else if(coastTab===2){
+  coastNames.forEach((name,i)=>{
+   const l=c.lv[i];
+   row(name+' · '+l,[12*l+' sn daha hızlı üretim',4*l*coastK()+' altın ve '+2*l*coastK()+' petrol tasarrufu','%'+5*l+' satış primi'][i],
+    [[c.chief===i?'Aktif':'Ata',()=>{c.chief=i;save()},c.chief===i,'blue'],[l===5?'Tam':'↑ '+(l+1),()=>coastPromote(i),l===5||c.medals<l+1]])
+  });
+  row('Seviye yükseltme','Okun yanındaki sayı rozet bedelidir. Yeni görevli sonraki işte başlar.')
+ }else if(coastTab===3){
+  ['Klasik','Kehribar','Mercan','Buzul'].forEach((name,i)=>{
+   const lock=i>0&&!c.rank&&!(c.mask&(1<<(i-1)));
+   row(name,lock?coastRoutes[i-1][0]+' keşfi gerekir':'9 bina türü',[[i===c.skin?'Seçili':'Uygula',()=>coastStyle(i),lock||i===c.skin]])
+  });
+  row('Üs dostu','Personeli takip eder.', ['Köpek','Kedi','Yok'].map((s,i)=>[s,()=>{c.pet=i;save()},c.pet===i,'blue']))
+ }else{
+  const ok=c.mask===15&&c.done>=5&&c.rank<10&&!a&&!b;
+  row('Ticaret prestiji '+c.rank+' / 10','Kalıcı satış primi %'+5*c.rank+' · Her kademe +%5');
+  row('Bu dönem',Math.min(c.done,5)+'/5 sefer · '+c.mask.toString(2).replace(/0/g,'').length+'/4 ada');
+  row('Yeni dönem','Yalnız rota keşifleri ve dönem sefer sayısı sıfırlanır. Üs, kaplamalar, ekip ve stok korunur. Aktif işlerin bitmesini bekle.',[[coastAsk?'Onayla':'Yükselt',()=>{if(coastAsk){coastRank();coastAsk=false}else coastAsk=true},!ok]])
+ }
+}
+const coastArt=coastMake();
+
 vdJournal();
 function vdTick(dt,t,render){
  const now=Date.now();
- vdSettle(now);
+ vdSettle(now);coastSettle(now);
  if(vd.day!==vdToday()){vd.day=vdToday();vdJournal();vd.captureIn=0}
  if(!render)return;
  vdSky(t,now);
@@ -4315,7 +4608,7 @@ function vdTick(dt,t,render){
    vd.rev=vadiLand.revision;vd.lit=!!S.fenerOk;
    S.bahce=S.bahce.filter(vdValid);vdRefresh()
   }
-  vdDockFrame(t,now);vdFrame(dt);vdAlbumStep(dt)
+  coastAnimate(now,t,dt);coastUI(now);vdDockFrame(t,now);vdFrame(dt);vdAlbumStep(dt)
  }
 }
 
