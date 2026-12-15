@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="ikon-192.png"><meta name="theme-color" content="#2f3a20"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Askerî üs prototipi</title>
+<title>Ada Komutanı</title><meta name="apple-mobile-web-app-title" content="Ada Komutanı"><meta name="application-name" content="Ada Komutanı">
 <meta name="claude:search" content="Bir askerî üs kurma ve saldırı oyununun oynanabilir prototipi. Oyuncu izometrik 3D adasında altın madeni, petrol kuyusu, kasa, makineli tüfek yuvası, havan ve mayın kurar, kışlada asker eğitir ve yapay düşman üslerine saldırıp yıldız, ganimet ve kupa kazanır. Parlak çizgi film tarzı. Strateji, base builder, kule savunma türünde bir oyun.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
@@ -299,7 +299,7 @@ body.vPhoto #evBtn,body.vPhoto #side,body.vPhoto #muteBtn,body.vPhoto #quest,bod
 </style>
 </head>
 <body>
-<div id="load">Üs kuruluyor…</div>
+<div id="load"><div style="text-align:center"><b style="display:block;font:34px 'Lilita One',sans-serif;margin-bottom:6px;text-shadow:0 3px 0 #1d4f7a">Ada Komutanı</b>Üs kuruluyor…</div></div>
 <div id="labels"></div>
 
 <div id="home">
@@ -382,7 +382,7 @@ body.vPhoto #evBtn,body.vPhoto #side,body.vPhoto #muteBtn,body.vPhoto #quest,bod
 </div></div>
 <div id="bname"></div>
 <div class="modal" id="welcome"><div>
-  <div class="vWelcome" aria-hidden="true"></div><h3>Üssüne hoş geldin, komutan</h3>
+  <div class="vWelcome" aria-hidden="true"></div><h3>Ada Komutanı'na hoş geldin</h3>
   <p style="font-weight:600;margin:0 0 10px">Maden ve pompaların üstünde simge çıkınca dokun, topla. Dükkândan bina al, kışlada asker eğit, sonra Saldır.</p>
   <input id="wName" class="nm" maxlength="16" placeholder="Komutan adın" autocomplete="off">
   <input id="wBase" class="nm" maxlength="20" placeholder="Üssünün adı" autocomplete="off">
@@ -2085,7 +2085,7 @@ const EN = {
   'Ödül için en az 1 saldırı yap': 'Make at least 1 attack for the reward',
   'Haritada intikam hakkın var:': 'Revenge available on the map:',
   'Seni bastı. Seviye': 'Raided you. Level', 'zaferde %50 ganimet bonusu': '50% loot bonus on win',
-  'Üssüne hoş geldin, komutan': 'Welcome to your base, commander', 'Hoş geldin komutan! 👋': 'Welcome, commander! 👋',
+  'Üssüne hoş geldin, komutan': 'Welcome to your base, commander', "Ada Komutanı'na hoş geldin": 'Welcome to Island Commander', 'Ada Komutanı': 'Island Commander', 'Hoş geldin komutan! 👋': 'Welcome, commander! 👋',
   'Önce kışlada asker eğit.': 'Train troops in the Barracks first.', 'Duvar ve savunma ekle.': 'Add walls and defenses.',
   'Boş yer kalmadı.': 'No free space left.', 'Bu askerden kalmadı.': 'None of this troop left.', 'Yeterli altın yok.': 'Not enough gold.',
   'Ad en az 3 harf.': 'Name needs at least 3 letters.', 'Emin misin? Tekrar bas': 'Sure? Tap again',
@@ -2637,8 +2637,8 @@ function rangeShow(b) {
   if (!r) { RNG.g.visible = false; RNG.k = null; return; }
   const key = b.k; if (RNG.k !== key) { RNG.k = key; for (const c of [...RNG.g.children]) { c.geometry.dispose(); RNG.g.remove(c); }
     const col = t.def && t.def.air === 'only' ? '#7fc4ff' : t.mine ? '#ff9a6a' : '#ffffff', mn = (t.def && t.def.min) || 0;
-    const mk = (geo, c, op) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.renderOrder = 2; RNG.g.add(m); };
-    mk(new THREE.RingGeometry(mn, r, 64), col, 0.13); mk(new THREE.RingGeometry(r - 0.07, r, 64), col, 0.85);
+    const mk = (geo, c, op) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.renderOrder = 2; RNG.g.add(m); return m; };
+    mk(new THREE.RingGeometry(mn, r, 64), col, 0.2); { const ln = mk(new THREE.RingGeometry(r - 0.12, r, 64), col, 0.95); if (ln) { ln.material.depthTest = false; ln.renderOrder = 5; } }
     if (mn) { mk(new THREE.CircleGeometry(mn, 40), '#ff4a3a', 0.16); mk(new THREE.RingGeometry(mn - 0.05, mn, 40), '#ff4a3a', 0.8); } }
   const [cx, cz] = cellCenter(b.x, b.z, t.sz); RNG.g.position.set(cx, 0.06, cz); RNG.g.visible = true; RNG.b = b; }
 function abar(b, soft) {
