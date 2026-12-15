@@ -27,6 +27,7 @@ html,body{overscroll-behavior:none;-webkit-touch-callout:none}
 .pill small{font:800 11px Nunito;opacity:.75;margin-left:auto}
 .ic{width:24px;height:24px;border-radius:50%;flex:none;display:inline-block}
 .ic.g{background:radial-gradient(circle at 35% 30%,#fff3b0,var(--gold) 45%,#d68f00);box-shadow:inset 0 -2px 0 #b06f00}
+.tcard.nara{animation:naraP 1s infinite alternate}@keyframes naraP{to{box-shadow:0 0 0 4px #ffd23a,0 0 18px #ffb02e}}
 .ic.e{background:linear-gradient(135deg,#e9ffff,#5fe0ff 40%,#1f8fd8 75%,#1765b8);clip-path:polygon(50% 0,100% 38%,50% 100%,0 38%);border-radius:0}
 #obCard{position:fixed;left:50%;bottom:calc(112px + env(safe-area-inset-bottom));transform:translateX(-50%) scale(.6);opacity:0;pointer-events:none;background:linear-gradient(#294768f5,#102a43f8);border:2px solid #0a253f;border-radius:16px;color:#fff;padding:10px 14px;z-index:9;display:flex;flex-direction:column;gap:4px;align-items:center;font:800 13px Nunito;min-width:240px;transition:transform .15s,opacity .15s;box-shadow:0 4px 0 #081c3488}
 #obCard.on{transform:translateX(-50%);opacity:1;pointer-events:auto}#obCard b{font:20px 'Lilita One',sans-serif}#obCard div{display:flex;gap:8px;margin-top:4px}#obCard button{border:0;border-radius:12px;padding:8px 14px;font:800 14px Nunito;color:#fff;cursor:pointer}#obCard .go{background:#3fae3a}#obCard .red{background:#c8483a}#obCard button:disabled{opacity:.45}
@@ -400,7 +401,7 @@ const clamp = THREE.MathUtils.clamp, rnd = (a, b) => a + Math.random() * (b - a)
 // =====================================================================
 const GW = 34, GD = 28; const GSX = 3, GSZ = 2; // v46: ızgara 28×24 → 34×28 (KM6'da 4. arazi); eski kayıtlar +3,+2 kaydırılır
 const cntAll = k => cnt(S.b, k) + (k === 'duvar' ? (S.winv || []).length : 0);
-const LH = { lab: 2.5, tuzak: 0.4, isci: 1.6, ucak: 1.8, tel: 0.6, kamp: 1.4, garaj: 2.3, hq: 4.9, maden: 2.36, pompa: 2.75, kasa: 2.4, tank: 2.8, mg: 1.3, kule: 4.1, havan: 1.9, kisla: 2.6, duvar: 1.2, mayin: 0.5 }; // bina boyları (iskele ve etiket için; üs çizilmeden önce tanımlı olmalı)
+const LH = { kursu: 2.6, lab: 2.5, tuzak: 0.4, isci: 1.6, ucak: 1.8, tel: 0.6, kamp: 1.4, garaj: 2.3, hq: 4.9, maden: 2.36, pompa: 2.75, kasa: 2.4, tank: 2.8, mg: 1.3, kule: 4.1, havan: 1.9, kisla: 2.6, duvar: 1.2, mayin: 0.5 }; // bina boyları (iskele ve etiket için; üs çizilmeden önce tanımlı olmalı)
 const isMine = k => k === 'mayin' || k === 'tuzak';
 const noShadow = g => g.traverse(o => { if (o.isMesh) { o.castShadow = false; o.userData.nosh = 1; } }); // v47.2: mayın/tel gölge atmaz
 const AREAS = [[7, 5, 27, 23], [5, 3, 29, 25], [3, 2, 31, 26], [0, 0, 34, 28]];
@@ -424,6 +425,7 @@ const T = {
   kamp:   { ad:'Ordu kampı', sz:4, r:'f', fiyat:400, hp:700, cat:'o', tanim:'Askerlerin dinlendiği kamp. Ordu kapasitesini artırır.' },
   garaj:  { ad:'Garaj', sz:3, r:'f', fiyat:1500, hp:900, cat:'o', tanim:'Cip üretimini açar. Cip hızlı ve dayanıklıdır, makineliyle uzaktan vurur.' },
   lab:    { ad:'Laboratuvar', sz:3, r:'f', fiyat:2000, hp:800, cat:'o', tanim:'Asker araştırması yapar: her birim türünü seviye seviye güçlendirir (+%12 can ve hasar). Laboratuvar seviyesi araştırma sınırını açar.' },
+  kursu:  { ad:'Kahraman kürsüsü', sz:3, r:'f', fiyat:1800, hp:900, cat:'o', tanim:'Komutan burada bekler. Her saldırıya bedavaya katılır, ordu yerini kaplamaz. Sahaya inince "Nara" atar: yakındaki askerleri iyileştirir ve öfkelendirir. Kürsü yükseldikçe Komutan güçlenir; yükselirken savaşa çıkamaz.' },
   kisla:  { ad:'Kışla', sz:3, r:'f', fiyat:200, hp:600, cat:'o', tanim:'Asker eğitir. Yükselttikçe ordu büyür, askerler güçlenir (+%15 her seviye) ve yeni türler açılır.' },
 };
 // Komuta merkezi seviyesine göre kaç tane kurulabilir
@@ -445,6 +447,7 @@ const MAXN = {
   kamp:  [0, 0, 1, 1, 2, 2, 3, 3, 4],
   garaj: [0, 0, 0, 1, 1, 1, 1, 1, 1],
   lab:   [0, 0, 1, 1, 1, 1, 1, 1, 1],
+  kursu: [0, 0, 0, 1, 1, 1, 1, 1, 1],
 };
 const HQMAX = 8;
 const UNITS = {
@@ -454,6 +457,7 @@ const UNITS = {
   sihhi:  { ad:'Sıhhiyeci', hp:110, dmg:0, heal:16, rate:1, range:1.8, sp:2.3, cost:110, space:3, time:4, kisla:3, healer:true, tanim:'Saldırmaz. Yakındaki askerleri iyileştirir.' },
   tank:   { ad:'Tank', hp:1500, dmg:110, rate:2.4, range:3.4, sp:1.05, cost:650, space:15, time:15, kisla:1, garaj:true, garajLv:2, veh:true, splash:1.3, tanim:'Yavaş ama çok dayanıklı. Topu yakındaki binalara da hasar verir.' },
   cip:    { ad:'Cip', veh:true, hp:380, dmg:20, rate:0.55, range:3.2, sp:2.6, cost:180, space:6, time:5, kisla:1, garaj:true, tanim:'Hızlı araç, uzaktan makineli ateşi.' },
+  kahraman: { ad:'Komutan', hp:1300, dmg:48, rate:0.85, range:2.3, sp:1.55, cost:0, space:0, time:0, kisla:99, hero:true, tanim:'Kahraman. Her savaşa bir kez katılır, Nara atar.' },
   istih:  { ad:'İstihkamcı', hp:40, dmg:520, rate:1, range:0.6, sp:2.5, cost:70, space:2, time:2, kisla:3, tanim:'Duvara koşar, patlayıcıyla yıkar.', pref:'wall' },
 };
 const cnt = (bs, k) => bs.filter(b => b.k === k).length;
@@ -890,6 +894,15 @@ const B = {
     mesh(rbox(2.8, 0.2, 2.1, 0.08), '#6e7660', 0, 1.85, -0.4, g).userData.roof = 1; g.userData.house = [2.6, 1.9, 1.75, -0.4];
     mesh(rbox(1.7, 1.15, 0.1, 0.05), '#3c4234', 0, 0.72, 0.56, g);
     const j = jeep(); j.position.set(0.1, 0.15, 1.0); j.scale.setScalar(0.8); g.add(j);
+  },
+  kursu(g, b) { // v49 kahraman kürsüsü: taş basamaklı kürsü, bronz komutan heykeli, kırmızı sancak
+    mesh(rbox(2.9, 0.15, 2.9, 0.06), '#9a958a', 0, 0.08, 0, g);
+    mesh(rbox(2.3, 0.28, 2.3, 0.08), '#b9b2a2', 0, 0.28, 0, g); mesh(rbox(1.7, 0.28, 1.7, 0.08), '#cfc8b6', 0, 0.55, 0, g); mesh(rbox(1.1, 0.5, 1.1, 0.08), '#a39b88', 0, 0.94, 0, g);
+    const st = new THREE.Group(); st.position.set(0, 1.19, 0); g.add(st); const br = b.up ? '#8c8c8c' : b.lv >= 5 ? '#f2c14e' : '#b07a3e';
+    mesh(cyl(0.2, 0.24, 0.5, 10), br, 0, 0.25, 0, st); mesh(sph(0.17, 12, 9), br, 0, 0.66, 0, st); mesh(new THREE.SphereGeometry(0.19, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), br, 0, 0.7, 0, st);
+    mesh(rbox(0.07, 0.5, 0.07, 0.02), br, 0.27, 0.45, 0.05, st).rotation.z = -0.5; mesh(rbox(0.36, 0.42, 0.05, 0.02), '#c0392b', 0, 0.36, -0.2, st);
+    mesh(cyl(0.035, 0.035, 1.8, 6), '#6b4a2a', 1.05, 0.9, -1.05, g); const fl = mesh(rbox(0.6, 0.38, 0.03, 0.01), '#c0392b', 1.35, 1.6, -1.05, g); fl.userData.flag = 1;
+    for (let i = 0; i < b.lv; i++) mesh(rbox(0.14, 0.08, 0.02, 0.02), '#ffc83d', -0.42 + i * 0.17, 0.95, 0.56, g);
   },
   lab(g, b) { // laboratuvar: beyaz bina, cam kubbe, deney şişeleri
     mesh(rbox(2.9, 0.15, 2.9, 0.06), '#9a9a92', 0, 0.08, 0, g);
@@ -2038,7 +2051,7 @@ const EN = {
   'Kum Kalesi': 'Sand Fort', 'Sis Burnu': 'Fog Cape', 'Taş Geçit': 'Stone Pass', 'Kurt Ormanı': 'Wolf Forest', 'Çelik Koy': 'Steel Cove',
   'Demir Kartallar': 'Iron Eagles', 'Çelik Yumruk': 'Steel Fist', 'Mavi Dalga': 'Blue Wave', 'Kum Fırtınası': 'Sandstorm', 'Gece Bekçileri': 'Night Watch', 'Volkan Taburu': 'Volcano Battalion',
 };
-Object.assign(EN, { 'Elmasla': 'Gems', 'Çalı': 'Bush', 'Ağaç': 'Tree', 'Kaya': 'Rock', 'Kaldırınca': 'Removing may drop', 'elmas çıkabilir': 'gems', 'Yeterli elmas yok. Adadaki ağaç ve kayaları kaldır, elmas çıkar.': 'Not enough gems. Clear trees and rocks on your island to find gems.', 'Yeterli petrol yok.': 'Not enough oil.' }); EN_RX.push([/^Kaldır /, 'Remove ']); EN['Taşı'] = 'Move'; EN['Tüm duvarlar'] = 'All walls'; EN['Tüm teller'] = 'All wire'; EN['Fener'] = 'Light'; EN['Fener Hattı'] = 'Lighthouse Run'; EN['Oyna ▸'] = 'Play ▸'; EN['Teslim et'] = 'Deliver'; EN['Teslim edildi ✔'] = 'Delivered ✔'; EN['Laboratuvar'] = 'Laboratory'; EN['Araştır'] = 'Research'; EN['En üst seviye'] = 'Max level'; EN['Önce birimi aç'] = 'Unlock unit first'; EN['Menü'] = 'Menu'; EN['Üssü düzenle'] = 'Edit base'; EN['Ayarlar'] = EN['Ayarlar'] || 'Settings'; EN['Gelişmiş ▾'] = 'Advanced ▾'; EN['Gelişmiş ▴'] = 'Advanced ▴'; EN['Günlük ödül'] = EN['Günlük ödül'] || 'Daily reward'; EN['Başarımlar'] = EN['Başarımlar'] || 'Achievements'; EN['İttifak'] = EN['İttifak'] || 'Alliance'; EN['Lig'] = EN['Lig'] || 'League'; EN['✔ Bütün şartlar tamam: Komuta merkezi yükseltilebilir!'] = '✔ All requirements met: HQ can be upgraded!'; EN_RX.push([/✔ (\d+) şart tamam/, '✔ $1 done']); Object.assign(EN, { 'Boş yer kalmadı. Dükkândan araziyi genişlet ya da düzenleme modunda yer aç.': 'No free space. Expand your land in the shop or make room in edit mode.', 'Boş yer kalmadı. Düzenleme modunda binaları sıkıştır.': 'No free space. Pack buildings tighter in edit mode.' }); { const nm = a => { a = a.trim(); return EN[a] || a; }; EN_RX.push([/([^:✔✖]+): (\d+)\/(\d+) kurulu, (\d+) tane daha kur/, (m, a, b, c, d) => ` ${nm(a)}: ${b}/${c} built, build ${d} more`], [/([^:✔✖]+): (\d+)\/(\d+) kurulu/, (m, a, b, c) => ` ${nm(a)}: ${b}/${c} built`], [/([^:✔✖]+): (\d+) tanesi Sv (\d+)'e yükseltilmeli/, (m, a, b, c) => ` ${nm(a)}: upgrade ${b} to Lv ${c}`], [/([^:✔✖]+): (\d+)\/(\d+) tanesi Sv (\d+)/, (m, a, b, c, d) => ` ${nm(a)}: ${b}/${c} at Lv ${d}`], [/([^:✔✖]+): (\d+)\/(\d+), Sv (\d+)/, (m, a, b, c, d) => ` ${nm(a)}: ${b}/${c}, Lv ${d}`], [/, (\d+) tane daha kur/, ', build $1 more']); } EN_RX.push([/^Önce: /, 'First: ']); Object.assign(EN, { 'Bayrak': 'Flag', 'Yükle': 'Upload', 'Varsayılan': 'Default', '🏳️ Bayrak yükle': '🏳️ Upload flag', 'Bayrak yüklendi!': 'Flag uploaded!', 'Resim çok büyük, başka bir tane dene.': 'Image too big, try another.', 'Bu resim açılamadı.': 'Could not open this image.' }); EN_RX.push([/^Güç (\d+) \/ sen (\d+) · Ganimet /, 'Power $1 / you $2 · Loot ']); Object.assign(EN, { '🔒 Yükselt': '🔒 Upgrade', 'Önce bunları tamamla:': 'Finish these first:', '🔒 Şartlar eksik': '🔒 Requirements missing', 'Önce bu seviyedeki bütün binaları kur ve yükselt.': 'Build and upgrade every building of this level first.' }); EN['Kayıt onarıldı.'] = 'Save repaired.'; Object.assign(EN, { 'Vazgeç': 'Cancel', 'Test modu (sınırsız)': 'Test mode (unlimited)', 'Kapat': 'Close', 'Anında': 'Instant', 'Yeni binalar ve bütün binalar için bir seviye daha açılır': 'Unlocks new buildings and one more level for every building' });
+Object.assign(EN, { 'Kahraman kürsüsü': 'Hero podium', 'Komutan': 'Commander', 'Nara': 'Battle cry', 'Nara ✓': 'Battle cry ✓', 'Komutan düştü': 'Commander down', 'Elmasla': 'Gems', 'Çalı': 'Bush', 'Ağaç': 'Tree', 'Kaya': 'Rock', 'Kaldırınca': 'Removing may drop', 'elmas çıkabilir': 'gems', 'Yeterli elmas yok. Adadaki ağaç ve kayaları kaldır, elmas çıkar.': 'Not enough gems. Clear trees and rocks on your island to find gems.', 'Yeterli petrol yok.': 'Not enough oil.' }); EN_RX.push([/^Kaldır /, 'Remove ']); EN['Taşı'] = 'Move'; EN['Tüm duvarlar'] = 'All walls'; EN['Tüm teller'] = 'All wire'; EN['Fener'] = 'Light'; EN['Fener Hattı'] = 'Lighthouse Run'; EN['Oyna ▸'] = 'Play ▸'; EN['Teslim et'] = 'Deliver'; EN['Teslim edildi ✔'] = 'Delivered ✔'; EN['Laboratuvar'] = 'Laboratory'; EN['Araştır'] = 'Research'; EN['En üst seviye'] = 'Max level'; EN['Önce birimi aç'] = 'Unlock unit first'; EN['Menü'] = 'Menu'; EN['Üssü düzenle'] = 'Edit base'; EN['Ayarlar'] = EN['Ayarlar'] || 'Settings'; EN['Gelişmiş ▾'] = 'Advanced ▾'; EN['Gelişmiş ▴'] = 'Advanced ▴'; EN['Günlük ödül'] = EN['Günlük ödül'] || 'Daily reward'; EN['Başarımlar'] = EN['Başarımlar'] || 'Achievements'; EN['İttifak'] = EN['İttifak'] || 'Alliance'; EN['Lig'] = EN['Lig'] || 'League'; EN['✔ Bütün şartlar tamam: Komuta merkezi yükseltilebilir!'] = '✔ All requirements met: HQ can be upgraded!'; EN_RX.push([/✔ (\d+) şart tamam/, '✔ $1 done']); Object.assign(EN, { 'Boş yer kalmadı. Dükkândan araziyi genişlet ya da düzenleme modunda yer aç.': 'No free space. Expand your land in the shop or make room in edit mode.', 'Boş yer kalmadı. Düzenleme modunda binaları sıkıştır.': 'No free space. Pack buildings tighter in edit mode.' }); { const nm = a => { a = a.trim(); return EN[a] || a; }; EN_RX.push([/([^:✔✖]+): (\d+)\/(\d+) kurulu, (\d+) tane daha kur/, (m, a, b, c, d) => ` ${nm(a)}: ${b}/${c} built, build ${d} more`], [/([^:✔✖]+): (\d+)\/(\d+) kurulu/, (m, a, b, c) => ` ${nm(a)}: ${b}/${c} built`], [/([^:✔✖]+): (\d+) tanesi Sv (\d+)'e yükseltilmeli/, (m, a, b, c) => ` ${nm(a)}: upgrade ${b} to Lv ${c}`], [/([^:✔✖]+): (\d+)\/(\d+) tanesi Sv (\d+)/, (m, a, b, c, d) => ` ${nm(a)}: ${b}/${c} at Lv ${d}`], [/([^:✔✖]+): (\d+)\/(\d+), Sv (\d+)/, (m, a, b, c, d) => ` ${nm(a)}: ${b}/${c}, Lv ${d}`], [/, (\d+) tane daha kur/, ', build $1 more']); } EN_RX.push([/^Önce: /, 'First: ']); Object.assign(EN, { 'Bayrak': 'Flag', 'Yükle': 'Upload', 'Varsayılan': 'Default', '🏳️ Bayrak yükle': '🏳️ Upload flag', 'Bayrak yüklendi!': 'Flag uploaded!', 'Resim çok büyük, başka bir tane dene.': 'Image too big, try another.', 'Bu resim açılamadı.': 'Could not open this image.' }); EN_RX.push([/^Güç (\d+) \/ sen (\d+) · Ganimet /, 'Power $1 / you $2 · Loot ']); Object.assign(EN, { '🔒 Yükselt': '🔒 Upgrade', 'Önce bunları tamamla:': 'Finish these first:', '🔒 Şartlar eksik': '🔒 Requirements missing', 'Önce bu seviyedeki bütün binaları kur ve yükselt.': 'Build and upgrade every building of this level first.' }); EN['Kayıt onarıldı.'] = 'Save repaired.'; Object.assign(EN, { 'Vazgeç': 'Cancel', 'Test modu (sınırsız)': 'Test mode (unlimited)', 'Kapat': 'Close', 'Anında': 'Instant', 'Yeni binalar ve bütün binalar için bir seviye daha açılır': 'Unlocks new buildings and one more level for every building' });
 EN_RX.push([/^(.+) → Seviye (\d+)$/, (m, a, b) => `${EN[a] || a} → Level ${b}`], [/^Can: /, 'HP: '], [/^Altın üretimi: /, 'Gold production: '], [/^Petrol üretimi: /, 'Oil production: '], [/^Birikim: /, 'Holds: '], [/^Altın kapasitesi: /, 'Gold capacity: '], [/^Petrol kapasitesi: /, 'Oil capacity: '], [/^Hasar: /, 'Damage: '], [/^Ordu yeri: /, 'Army space: '], [/^Fiyat: /, 'Cost: '], [/ · Süre: /, ' · Time: '], [/ \(her biri\)$/, ' (each)']); Object.assign(EN, { 'Sahra': 'Desert', 'Ahşap': 'Wood', 'Kum torbası': 'Sandbag', 'Tuğla': 'Brick', 'Beton': 'Concrete', 'Çelik': 'Steel', 'Teknoloji': 'Tech', 'Elit': 'Elite' }); EN_RX.push([/^Görünüm: ([^→]+?)(?: → (.+))?$/, (m, a, b) => 'Look: ' + (EN[a] || a) + (b ? ' → ' + (EN[b] || b) : '')]); Object.assign(EN, { 'Bilgi': 'Info', 'Topla': 'Collect', 'Eğit': 'Train', 'Ordu': 'Army', 'Araç': 'Vehicles', 'Çağ': 'Era', 'Satır seç': 'Select row', 'Emin misin?': 'Sure?', 'Dolu': 'Max', 'Yeterli kaynak yok.': 'Not enough resources.' });
 EN_RX.push([/^Duvar ×(\d+) \(Seviye (\d+)\)$/, (m, a, b) => `Wall ×${a} (Level ${b})`], [/^(.+) \(Seviye (\d+)\)$/, (m, a, b) => `${EN[a] || a} (Level ${b})`], [/^(\d+) duvar yükseltildi\.$/, (m, a) => `${a} walls upgraded.`], [/^(.+) inşaatı iptal edildi, (\S+) geri geldi\.$/, (m, a, b) => `${EN[a] || a} construction cancelled, ${b} refunded.`], [/^Yükseltme iptal edildi, (\S+) geri geldi\.$/, (m, a) => `Upgrade cancelled, ${a} refunded.`]); Object.assign(EN, { 'Otomatik yerleştir': 'Auto layout', '🧱 Duvar çiz': '🧱 Draw walls', 'Kaydet': 'Save', 'Üs düzeni kaydedildi.': 'Base layout saved.', 'Orası dolu, bina eski yerine döndü.': 'That spot is taken, the building went back.' }); EN_RX.push([/^(?:(.+) seçili · )?Depoda duvar: (\d+)(.*)$/, (m, a, n, r) => `${a ? (EN[a] || a) + ' selected · ' : ''}Walls in storage: ${n}${r.replace(' · Boş yerde sürükle: duvar koy, duvarda sürükle: kaldır', ' · Drag on empty ground: place walls, drag on walls: remove').replace(' · Önizleme: beğendiysen Kaydet', ' · Preview: Save if you like it').replace(' · Binayı sürükleyerek taşı', ' · Drag a building to move it')}`]); EN_RX.push([/^Yeni lig: (.+)! Ödül \+(\S+) altın, \+(\S+) petrol$/, (m, a, b, c) => `New league: ${EN[a] || a}! Reward +${b} gold, +${c} oil`]); EN['Son orduyu yeniden eğit'] = 'Retrain last army'; EN['Petrol ya da ordu yeri yetmiyor'] = 'Not enough oil or army space'; EN_RX.push([/^(\d+) asker sıraya girdi$/, (m, a) => `${a} troops queued`]); EN_RX.push([/^Asker: (\d+) gönderildi, (\d+) kaybedildi$/, (m, a, b) => `Troops: ${a} sent, ${b} lost`], [/^Yıkılan bina: (\S+) · Süre: (\S+)$/, (m, a, b) => `Buildings destroyed: ${a} · Time: ${b}`], [/^En çok kullanılan: (.+) ×(\d+)$/, (m, a, b) => `Most used: ${EN[a] || a} ×${b}`]); Object.assign(EN, { 'Kare hızı': 'Frame rate', 'FPS sayacı': 'FPS counter' }); Object.assign(EN, { 'Sonraki çağ:': 'Next era:', 'Yükseltince çit ve zemin bu temaya geçer. Diğer binalar kendi seviyelerine göre değişir.': 'Upgrade and the fence and ground switch to this theme. Other buildings change with their own level.' }); EN_RX.push([/^Çağ: (.+)$/, (m, a) => 'Era: ' + (EN[a] || a)]); Object.assign(EN, { 'Sahra kampı': 'Field camp', 'Ahşap baraka': 'Wooden barracks', 'Kum torbalı karakol': 'Sandbag outpost', 'Tuğla kışla': 'Brick barracks', 'Beton sığınak': 'Concrete bunker', 'Çelik kale': 'Steel fortress', 'Teknoloji üssü': 'Tech base', 'Elit karargâh': 'Elite headquarters', 'Yeni tema': 'New theme', 'Tema': 'Theme' }); EN_RX.push([/^Yeni tema: (.+)! \(Komuta merkezi (\d+)\)$/, (m, a, b) => 'New theme: ' + (EN[a] || a) + '! (Command center ' + b + ')']); Object.assign(EN, { 'Savunma kayıtları': 'Defense log', 'Yağmaladı': 'Looted', 'Püskürtüldü': 'Repelled', 'İntikam': 'Revenge', 'az önce': 'just now' }); EN_RX.push([/^(\d+) dk önce$/, '$1 min ago'], [/^(\d+) sa önce$/, '$1 h ago'], [/^(\d+) gün önce$/, '$1 d ago']); EN['Müzik'] = 'Music'; Object.assign(EN, { 'Günlük görevler': 'Daily missions', 'Bugün 3 saldırı yap': 'Attack 3 times today', '2 saldırı kazan': 'Win 2 attacks', '1.000 kaynak topla': 'Collect 1,000 resources', '10 asker eğit': 'Train 10 troops', '3 bina kur': 'Build 3 buildings', '1 kez 3 yıldız al': 'Get a 3-star win', 'Al': 'Claim', 'petrol': 'oil' }); EN['Ana ekrana ekle'] = 'Add to home screen'; EN['Ekle'] = 'Add'; Object.assign(EN, { 'Tekrar hoş geldin!': 'Welcome back!', 'Bu sürede:': 'Meanwhile:', 'yoktun.': 'away.', 'Hepsini topla': 'Collect all', 'asker': 'troops', 'sa': 'h' }); Object.assign(EN, { 'Komutan adın': 'Your commander name', 'Üssünün adı': 'Your base name', 'Kayıt': 'Save', 'Dışa aktar': 'Export', 'İçe aktar': 'Import', 'Kopyala': 'Copy', 'Kaydı yükle': 'Load save', 'Kod geçersiz.': 'Invalid code.', 'Kodu buraya yapıştır': 'Paste the code here', 'Kod kopyalandı.': 'Code copied.', 'Kod kopyalandı. Yeni cihazda İçe aktar ile yapıştır.': 'Code copied. Paste it with Import on the new device.', 'Kayıt bu tarayıcıda kalıcı değil. Ayarlar > Kaydı dışa aktar ile yedek al.': 'Saves are not permanent in this browser. Back up with Settings > Export.', 'Üssüm': 'My base', 'Komutan': 'Commander' }); EN['60 FPS sınırı'] = '60 FPS limit'; EN['Hava desteği'] = 'Air strike'; EN['Bombalanacak yere dokun.'] = 'Tap where to bomb.'; EN['Can'] = 'HP'; EN['sn'] = 's'; EN['dk'] = 'min'; EN['Yolu kapatır.'] = 'Blocks the path.';
 // dükkân açıklamaların ilk cümlesini kullanır: ilk cümleler de sözlükte olsun
@@ -2456,7 +2469,7 @@ function sheet(b, soft) {
     ex.innerHTML = `<div style="font:800 13px Nunito">Eğitim sırası: ${S.q.length ? S.q.map(k => UNITS[k].ad).slice(0, 6).join(', ') + (S.q.length > 6 ? '…' : '') : 'boş'}</div><div class="bar"><i id="qbar"></i></div>`;
     const row = document.createElement('div'); row.className = 'row'; row.style.marginBottom = '10px';
     const km = kislaMax(S.b);
-    for (const [k, u] of Object.entries(UNITS)) {
+    for (const [k, u] of Object.entries(UNITS)) { if (u.hero) continue;
       const gm = Math.max(0, ...S.b.filter(b => b.k === 'garaj' && !b.up?.yeni).map(b => b.lv)), lock = km < u.kisla || (u.garaj && gm < (u.garajLv || 1)), room = armyCapOf(S.b) - armyUsed() >= u.space;
       row.append(btn(lock ? `${u.ad}<small style="font:800 11px Nunito">&nbsp;${km < u.kisla ? 'Kışla ' + u.kisla : 'Garaj ' + (u.garajLv || 1)}</small>` : `${u.ad} ${ICON('f')}${u.cost}`, 'blue', () => train(k), lock || !room || S.f < u.cost));
     }
@@ -2772,7 +2785,7 @@ function emPaint(e) { const c = emCellAt(e); if (!c) return; const k = c + ''; i
 // SAVAŞ
 // =====================================================================
 let W = null; // savaş durumu
-const UFACE = { sihhi: '#e8e8e8', tank: '#55663a', piyade: '#5c7a2e', agir: '#3d4f24', istih: '#f28b1f', cip: '#6e7660', heli: '#4a5a6a' };
+const UFACE = { kahraman: 'linear-gradient(#ffd75a,#e0902a)', sihhi: '#e8e8e8', tank: '#55663a', piyade: '#5c7a2e', agir: '#3d4f24', istih: '#f28b1f', cip: '#6e7660', heli: '#4a5a6a' };
 const isDef = b => !!T[b.k].def;
 const RIVALS = ['Kızıl Tepe', 'Kartal Yuvası', 'Demir Vadi', 'Kum Kalesi', 'Sis Burnu', 'Taş Geçit', 'Kurt Ormanı', 'Çelik Koy'];
 function genEnemy(level) {
@@ -2847,7 +2860,7 @@ const lootMul = (ep, mp) => clamp(Math.round(clamp(ep / Math.max(1, mp), 0.5, 1.
 function startWar(skipCost, camp, rev) {
   const n = Object.values(S.army).reduce((a, b) => a + b, 0) + (W && !W.def ? Object.values(W.army || {}).reduce((a, b) => a + b, 0) : 0); // sonraki rakipte ordu savaştan geri sayılır
   if (!n) { tip('Önce kışlada asker eğit.'); return; }
-  if (W) { for (const k in W.army) S.army[k] = (S.army[k] || 0) + W.army[k]; endWarCleanup(); }
+  if (W) { for (const k in W.army) if (!UNITS[k]?.hero) S.army[k] = (S.army[k] || 0) + W.army[k]; endWarCleanup(); }
   cancelPlace(); closeSheet(); $('shop').classList.remove('on');
   if (rev && !S.rev) rev = false;
   const level = rev ? S.rev.level : camp !== undefined ? campLv(camp) : clamp(1 + Math.floor(S.tr / 100) + Math.floor(Math.random() * 2), 1, 10);
@@ -2863,7 +2876,7 @@ function startWar(skipCost, camp, rev) {
   homeIsland.visible = false; warIsland.visible = true; walkers.forEach(w => { if (w.st) socEnd(w); w.g.visible = false; });
   for (const d of home.lbl.values()) d.style.display = 'none'; clearBubbles();
   const base = new Base(E.bs, warIsland, true);
-  const army = { ...S.army }; S.army = {};
+  const army = { ...S.army }; S.army = {}; { const hb = heroB(); if (hb && !hb.up) army.kahraman = 1; } // v49 kahraman
   W = { strike: hqLv() >= 2 ? 1 + (hqLv() >= 5 ? 1 : 0) : 0, strikes: [], E, base, troops: [], shells: [], time: 180, time0: 180, started: false, loot: { g: 0, f: 0 }, army, sel: null, ended: false, stars: 0, hpbars: new Map(), field: new Map(), dropT: 0, hqDead: false };
   buildOcc();
   $('home').style.display = 'none'; $('side').style.display = 'none'; $('menuBtn').style.display = 'none'; $('evBtn').style.display = 'none'; $('bname').style.display = 'none'; $('war').classList.add('on'); $('wloot').style.display = '';
@@ -2933,8 +2946,8 @@ function deploy(k, wx, wz) {
   return deployRaw(k, wx, wz);
 }
 function deployRaw(k, wx, wz) {
-  W.army[k]--; const u = UNITS[k], g = soldierModel(k, W.def); g.position.set(wx, 0, wz); warIsland.add(g);
-  const mul = W.def ? 1 : troopMul() * ulMul(k), t = { k, g, mul, hp: u.hp * mul, maxhp: u.hp * mul, cd: rnd(0, 0.3), target: null, wall: null, bob: Math.random() * 10 };
+  W.army[k]--; const u = UNITS[k], g = u.hero ? heroModel(W.def) : soldierModel(k, W.def); if (u.hero && !W.def) W.heroOn = 1; g.position.set(wx, 0, wz); warIsland.add(g);
+  const mul = W.def ? 1 : UNITS[k].hero ? heroMul() : troopMul() * ulMul(k), t = { k, g, mul, hp: u.hp * mul, maxhp: u.hp * mul, cd: rnd(0, 0.3), target: null, wall: null, bob: Math.random() * 10 };
   W.troops.push(t); W.started = true; $('nextBtn').style.display = 'none'; puff(wx, 0.3, wz, '#e8e2cf', 0.3); sfx('deploy'); if (!W.def) buzz(8);
   if (!W.def) troopBar(); return true;
 }
@@ -2969,8 +2982,10 @@ function troopBar() {
   const bar = $('troops'); bar.innerHTML = '';
   if (W.def) { const sp = document.createElement('button'); sp.id = 'nextBtn'; sp.textContent = W.speed > 1 ? 'Hız x2' : 'Hız x1'; sp.onclick = () => { W.speed = W.speed > 1 ? 1 : 2; sfx('click'); troopBar(); }; bar.append(sp); return; }
   if (!W.sel || (W.sel === 'strike' ? !W.strike : !W.army[W.sel])) W.sel = Object.keys(W.army).find(k => W.army[k] > 0) || null;
+  if (W.heroOn) { const h = W.troops.find(t => UNITS[t.k].hero && !t.dead), b = document.createElement('button'); b.className = 'tcard' + (h && !W.naraUsed ? ' nara' : ''); b.disabled = !h || W.naraUsed;
+    b.innerHTML = `<span class="face" style="background:${UFACE.kahraman};font-size:26px">📣</span>${W.naraUsed ? 'Nara ✓' : h ? 'Nara' : 'Komutan düştü'}`; b.onclick = () => nara(); bar.append(b); }
   for (const [k, n] of Object.entries(W.army)) {
-    if (!(k in UNITS)) continue;
+    if (!(k in UNITS)) continue; if (UNITS[k].hero && !n) continue;
     const b = document.createElement('button'); b.className = 'tcard' + (W.sel === k ? ' on' : ''); b.disabled = !n;
     b.innerHTML = `<span class="face" style="background:${UFACE[k]}"><span class="ic a" style="width:34px;height:34px"></span></span>${UNITS[k].ad}<b>${n}</b>`;
     b.onclick = () => { W.sel = k; sfx('click'); troopBar(); };
@@ -3013,6 +3028,7 @@ function stepWar(dt) {
   // askerler
   for (const t of W.troops) {
     if (t.dead) continue;
+    if (t.rage > 0) { t.rage -= dt; if (t.rage <= 0) { t.mul /= 1.35; if (t.rg) { t.g.remove(t.rg); t.rg = null; } } }
     const u = UNITS[t.k], p = t.g.position;
     if (u.healer) { // sıhhiyeci: en yaralı askerin yanına git, çevresini iyileştir
       let best = null, bs = -1; for (const o of W.troops) { if (o.dead || o === t || UNITS[o.k].healer || UNITS[o.k].air) continue; const need = 1 - o.hp / o.maxhp, d = Math.hypot(o.g.position.x - p.x, o.g.position.z - p.z), sc = need * 3 - d * 0.05; if (sc > bs) { bs = sc; best = o; } }
@@ -3090,7 +3106,7 @@ function stepWar(dt) {
     if (!bar) { bar = document.createElement('div'); bar.className = 'hp'; bar.innerHTML = '<i></i>'; $('labels').appendChild(bar); W.hpbars.set(b.id, bar); }
     const g = W.base.objs.get(b.id); const [sx, sy] = toScreen(g.position.x, (LH[b.k] || 1.5) + 0.3, g.position.z); bar.style.left = sx + 'px'; bar.style.top = sy + 'px'; const r = b.hp / b.maxhp; bar.firstChild.style.width = r * 100 + '%'; bar.firstChild.style.background = r > 0.5 ? '#6cdc4a' : r > 0.25 ? '#f2b632' : '#e0483a'; }
   // bitti mi?
-  const left = Object.entries(W.army).reduce((a, [k, n]) => a + (UNITS[k].healer ? 0 : n), 0), onField = W.troops.some(t => !t.dead && !UNITS[t.k].healer);
+  const left = Object.entries(W.army).reduce((a, [k, n]) => a + (UNITS[k].healer || UNITS[k].hero ? 0 : n), 0), onField = W.troops.some(t => !t.dead && !UNITS[t.k].healer);
   if (W.time <= 0 || pct() >= 100 || (W.started && !left && !onField && !(W.plan && W.plan.length))) finishWar();
 }
 function finishWar() {
@@ -3149,7 +3165,7 @@ function endWarCleanup() {
   W.base.dispose();
   W = null;
 }
-function returnArmy() { if (!W || W.returned || W.def) return; W.returned = true; for (const k in W.army) if (W.army[k]) S.army[k] = (S.army[k] || 0) + W.army[k]; }
+function returnArmy() { if (!W || W.returned || W.def) return; W.returned = true; for (const k in W.army) if (W.army[k] && !UNITS[k]?.hero) S.army[k] = (S.army[k] || 0) + W.army[k]; }
 function abortWar() { returnArmy(); goHome(); }
 function goHome() {
   returnArmy(); endWarCleanup();
@@ -3643,7 +3659,7 @@ function loop(ts) {
 setTimeout(applyGfx, 0);
 let buildT = 0, uiAcc = 0;
 function openLab(b) { if (S.res && S.res.end<=Date.now()) resCheck(); if (!b) b = S.b.find(x => x.k === 'lab'); const LL = labLv(), now = Date.now(), r = S.res;
-  const rows = Object.keys(UNITS).map(k => { const u = UNITS[k], L = ulv(k), nx = L + 1, lock = unitLocked(k), cap = Math.min(UL_MAX, LL + 1), c = resCost(k, nx);
+  const rows = Object.keys(UNITS).filter(k => !UNITS[k].hero).map(k => { const u = UNITS[k], L = ulv(k), nx = L + 1, lock = unitLocked(k), cap = Math.min(UL_MAX, LL + 1), c = resCost(k, nx);
     const st = r && r.k === k ? `<b style="color:#2f8a2a">Araştırılıyor · <span id="rsTime">${fmtT(Math.max(0, (r.end - now) / 1000))}</span></b>` : L >= UL_MAX ? '<b>En üst seviye</b>' : nx > cap ? `<span class="draft">Laboratuvar ${nx - 1} gerekir</span>` : lock ? '<span class="draft">Önce birimi aç</span>' :
       (S.f < c ? `<span style="color:#b03a2e;font-weight:700;text-align:right">${ICON('f')}${fmt(c)}<br><small>Petrol yetmiyor</small></span>` : `<button class="go" data-rs="${k}" ${r ? 'disabled' : ''}>${ICON('f')}${fmt(c)} petrol · ${fmtT(resSec(nx))}</button>`);
     return `<div class="set"><span><b>${u.ad}</b> · Sv ${L}<br><span class="draft">Can ${Math.round(u.hp * ulMul(k))} · Hasar ${Math.round(u.dmg * ulMul(k))}</span></span>${st}</div>`; }).join('');
@@ -4305,6 +4321,28 @@ function vdTick(dt,t,render){
 
 checkBuilds();
 if (saveFixed) setTimeout(() => { tip('Kayıt onarıldı.', 5); save(); }, 1500);
+
+// =====================================================================
+// v49 KAHRAMAN: Komutan. Kürsü seviyesiyle güçlenir, her savaşa bedava katılır, Nara atar.
+// =====================================================================
+const heroB = () => S.b.find(b => b.k === 'kursu' && !b.up?.yeni);
+const heroMul = () => { const b = heroB(); return 1 + 0.25 * ((b ? b.lv : 1) - 1); };
+function heroModel(enemy) {
+  const g = soldierModel('agir', enemy); g.scale.multiplyScalar(1.22);
+  mesh(rbox(0.34, 0.5, 0.04, 0.02), enemy ? '#3a1d18' : '#c0392b', 0, 0.62, -0.2, g).rotation.x = 0.18;
+  const star = mesh(new THREE.OctahedronGeometry(0.1), '#ffd23a', 0, 1.45, 0, g, glow('#ffd23a')); star.userData.spin = 1; g.userData.star = star;
+  return g;
+}
+function nara() {
+  if (!W || W.ended || W.naraUsed) return; const h = W.troops.find(t => UNITS[t.k].hero && !t.dead); if (!h) return;
+  W.naraUsed = 1; const p = h.g.position; sfx('star'); buzz(30); banner('📣 NARA!', 1.2); floatAt(p.x, 2.2, p.z, '📣 Nara!');
+  for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; puff(p.x + Math.cos(a) * 2.2, 0.3, p.z + Math.sin(a) * 2.2, '#ffd23a', 0.3); }
+  for (const t of W.troops) if (!t.dead && Math.hypot(t.g.position.x - p.x, t.g.position.z - p.z) < 5.5) {
+    t.hp = Math.min(t.maxhp, t.hp + t.maxhp * (t === h ? 0.4 : 0.35));
+    if (!(t.rage > 0)) { t.mul *= 1.35; const rg = mesh(new THREE.TorusGeometry(0.32, 0.04, 6, 18), '#ffb02e', 0, 0.05, 0, t.g, glow('#ffb02e')); rg.rotation.x = Math.PI / 2; t.rg = rg; }
+    t.rage = 7; }
+  troopBar();
+}
 // =====================================================================
 // v48 ENGELLER + ELMAS: adada zamanla ağaç/çalı/kaya biter; kaldırınca elmas çıkabilir.
 // Elmas: inşaatı hızlandırır (1 elmas / 10 dk), 3 yıldızlı zafer +1.
@@ -4356,7 +4394,7 @@ function obPick(e, bHit) { if (!obG.visible || !S.ob.length) return null; const 
 function gemRushDo(b) { const c = gemRush(b); if (!TEST && (S.e || 0) < c) { tip('Yeterli elmas yok. Adadaki ağaç ve kayaları kaldır, elmas çıkar.'); return; } if (!TEST) S.e -= c; b.up.end = Date.now(); finishUp(b); hud(); save(); }
 try { obInit(); } catch (e) { console.log('obInit', e); }
 setInterval(() => { if (!W) { obTick(); } }, 60e3);
-window.__oyun = { obRemove, obSpawn, gemRushDo, get OB() { return OB; }, abar: b => abar(b), walkers, syncWalkers, openLab, camTarget, zoomTo: z => { zoom = z; resize(); placeCam(); }, get S() { return S; }, get W() { return W; }, renderer, sun, scene, loop, AWAY, exportCode, importCode, doStrike, cellCenter, shop, startPlace, sheet, ok: () => $('pOk').click(), startWar, deploy, finishWar, goHome, collect, train, tick, startRaid, daylight: () => daylight(), get cam() { return cam; }, T, home: () => home };
+window.__oyun = { nara, heroB, obRemove, obSpawn, gemRushDo, get OB() { return OB; }, abar: b => abar(b), walkers, syncWalkers, openLab, camTarget, zoomTo: z => { zoom = z; resize(); placeCam(); }, get S() { return S; }, get W() { return W; }, renderer, sun, scene, loop, AWAY, exportCode, importCode, doStrike, cellCenter, shop, startPlace, sheet, ok: () => $('pOk').click(), startWar, deploy, finishWar, goHome, collect, train, tick, startRaid, daylight: () => daylight(), get cam() { return cam; }, T, home: () => home };
 function showName() { $('bname').textContent = (S.base || 'Üssüm') + ' · ' + myName(); $('bname').style.display = W ? 'none' : ''; }
 showName();
 // geri dönüş özeti: yokken biriken kaynak ve eğitilen asker
